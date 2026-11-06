@@ -58,59 +58,17 @@ Extract Constant Iteration.GenIter.iterate =>
      match f a with Coq_inl b -> Some b | Coq_inr a' -> iter f a'
    in iter".
 
-(* Selection *)
-
-Extract Constant Selection.compile_switch => "Switchaux.compile_switch".
-Extract Constant Selection.if_conversion_heuristic => "Selectionaux.if_conversion_heuristic".
 
 (* RTLgen *)
-Extract Constant RTLgen.more_likely => "RTLgenaux.more_likely".
 Extraction Inline RTLgen.ret RTLgen.error RTLgen.bind RTLgen.bind2.
 
 (* Inlining *)
-Extract Inlined Constant Inlining.should_inline => "Inliningaux.should_inline".
-Extract Inlined Constant Inlining.inlining_info => "Inliningaux.inlining_info".
-Extract Inlined Constant Inlining.inlining_analysis => "Inliningaux.inlining_analysis".
 Extraction Inline Inlining.ret Inlining.bind.
 
-(* Allocation *)
-Extract Constant Allocation.regalloc => "Regalloc.regalloc".
-
-(* Linearize *)
-Extract Constant Linearize.enumerate_aux => "Linearizeaux.enumerate_aux".
-
 (* SimplExpr *)
-Extract Constant SimplExpr.first_unused_ident => "Camlcoq.first_unused_ident".
 Extraction Inline SimplExpr.ret SimplExpr.error SimplExpr.bind SimplExpr.bind2.
 
-(* Compopts *)
-Extract Constant Compopts.optim_for_size =>
-  "fun _ -> !Clflags.option_Osize".
-Extract Constant Compopts.va_strict =>
-  "fun _ -> false".
-Extract Constant Compopts.propagate_float_constants =>
-  "fun _ -> !Clflags.option_ffloatconstprop >= 1".
-Extract Constant Compopts.generate_float_constants =>
-  "fun _ -> !Clflags.option_ffloatconstprop >= 2".
-Extract Constant Compopts.optim_tailcalls =>
-  "fun _ -> !Clflags.option_ftailcalls".
-Extract Constant Compopts.optim_constprop =>
-  "fun _ -> !Clflags.option_fconstprop".
-Extract Constant Compopts.optim_CSE =>
-  "fun _ -> !Clflags.option_fcse".
-Extract Constant Compopts.optim_redundancy =>
-  "fun _ -> !Clflags.option_fredundancy".
-Extract Constant Compopts.thumb =>
-  "fun _ -> !Clflags.option_mthumb".
-Extract Constant Compopts.debug =>
-  "fun _ -> !Clflags.option_g".
-
 (* Compiler *)
-Extract Constant Compiler.print_Clight => "PrintClight.print_if".
-Extract Constant Compiler.print_Cminor => "PrintCminor.print_if".
-Extract Constant Compiler.print_RTL => "PrintRTL.print_if".
-Extract Constant Compiler.print_LTL => "PrintLTL.print_if".
-Extract Constant Compiler.print_Mach => "PrintMach.print_if".
 Extract Constant Compiler.print => "fun (f: 'a -> unit) (x: 'a) -> f x; x".
 Extract Constant Compiler.time  => "Timing.time_coq".
 

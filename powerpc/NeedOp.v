@@ -8,6 +8,11 @@ Require Import Globalenvs.
 Require Import Op.
 Require Import NeedDomain.
 Require Import RTL.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 (** Neededness analysis for PowerPC operators *)
 
@@ -211,3 +216,5 @@ End SOUNDNESS.
 
 
 
+
+End WITHCONFIG.

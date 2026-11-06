@@ -1182,12 +1182,12 @@ Inductive tr_function: Csyntax.function -> Clight.function -> Prop :=
       tr_function f tf.
 
 Lemma transl_function_spec:
-  forall f tf,
-  transl_function ce f = OK tf ->
+  forall first_unused_ident f tf,
+  transl_function first_unused_ident ce f = OK tf ->
   tr_function f tf.
 Proof.
   unfold transl_function; intros.
-  destruct (transl_stmt ce (Csyntax.fn_body f) (initial_generator tt)) eqn:T; inv H.
+  destruct (transl_stmt ce (Csyntax.fn_body f) (initial_generator first_unused_ident tt)) eqn:T; inv H.
   constructor; auto. simpl. eapply transl_stmt_meets_spec; eauto.
 Qed.
 
@@ -1201,8 +1201,8 @@ Inductive tr_fundef (p: Csyntax.program): Csyntax.fundef -> Clight.fundef -> Pro
       tr_fundef p (External ef targs tres cconv) (External ef targs tres cconv).
 
 Lemma transl_fundef_spec:
-  forall p fd tfd,
-  transl_fundef p.(prog_comp_env) fd = OK tfd ->
+  forall first_unused_ident p fd tfd,
+  transl_fundef first_unused_ident p.(prog_comp_env) fd = OK tfd ->
   tr_fundef p fd tfd.
 Proof.
   unfold transl_fundef; intros.

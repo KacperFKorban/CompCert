@@ -15,6 +15,11 @@
 
 Require Import Coqlib Decidableplus.
 Require Import AST Machregs Locations.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** * Classification of machine registers *)
 
@@ -93,11 +98,16 @@ Record alloc_regs := mk_alloc_regs {
   remaining_float_regs: list mreg
 }.
 
-Definition allocatable_registers (_: unit) :=
-  {| preferred_int_regs := int_caller_save_regs;
-     remaining_int_regs := int_callee_save_regs;
-     preferred_float_regs := float_caller_save_regs;
-     remaining_float_regs := float_callee_save_regs |}.
+End WITHCONFIG.
+
+Definition allocatable_registers {opts: Compopts.config} (_: unit) :=
+  {| preferred_int_regs := @int_caller_save_regs (@Compopts.target opts);
+     remaining_int_regs := @int_callee_save_regs (@Compopts.target opts);
+     preferred_float_regs := @float_caller_save_regs (@Compopts.target opts);
+     remaining_float_regs := @float_callee_save_regs (@Compopts.target opts) |}.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 (** * Function calling conventions *)
 
@@ -442,7 +452,7 @@ Proof.
   unfold forall_rpair; destruct p; intuition auto.
 Qed.
 
-Global Hint Resolve loc_arguments_acceptable: locs.
+Local Hint Resolve loc_arguments_acceptable: locs.
 
 Lemma loc_arguments_main:
   loc_arguments signature_main = nil.
@@ -468,3 +478,7 @@ Definition return_value_needs_normalization (t: xtype) : bool :=
     to be re-normalized at function entry. *)
 
 Definition parameter_needs_normalization (t: xtype) := false.
+
+End WITHCONFIG.
+
+Global Hint Resolve loc_arguments_acceptable: locs.

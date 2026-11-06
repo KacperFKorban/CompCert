@@ -20,6 +20,10 @@ Require Import Debugvar.
 
 (** * Relational characterization of the transformation *)
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 Definition match_prog (p tp: program) :=
   match_program (fun _ f tf => transf_fundef f = OK tf) eq p tp.
 
@@ -558,3 +562,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHOPTIONS.

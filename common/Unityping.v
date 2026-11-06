@@ -156,7 +156,8 @@ Qed.
 Definition weight_typenv (e: typenv) : nat := length e.(te_equ).
 
 
-(** Iterative solving of the remaining constraints *)
+(** Iterative solving of the remaining constraints.  The termination
+    construction must stay transparent because it also contains the result. *)
 
 Function solve_constraints (e: typenv) {measure weight_typenv e}: res typenv :=
   match solve_rec {| te_typ := e.(te_typ); te_equ := nil |} false e.(te_equ) with
@@ -167,7 +168,7 @@ Function solve_constraints (e: typenv) {measure weight_typenv e}: res typenv :=
 Proof.
   intros. exploit length_solve_rec; eauto. simpl. intros.
   unfold weight_typenv. lia.
-Qed.
+Defined.
 
 Definition typassign := positive -> T.t.
 

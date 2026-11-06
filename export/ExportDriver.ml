@@ -43,9 +43,9 @@ let export_csyntax sourcename csyntax ofile =
 let export_clight sourcename csyntax ofile =
   let loc = file_loc sourcename in
   let clight =
-    match SimplExpr.transl_program csyntax with
+    match SimplExpr.transl_program Camlcoq.first_unused_ident csyntax with
     | Errors.OK p ->
-        begin match SimplLocals.transf_program p with
+        begin match SimplLocals.transf_program (Compoptsaux.options C2C.atom_needs_GOT_access) p with
         | Errors.OK p' ->
             if !option_normalize
             then Clightnorm.norm_program p'

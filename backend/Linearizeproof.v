@@ -19,13 +19,23 @@ Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Op Locations LTL Linear.
 Require Import Linearize.
 
+Require Compopts.
+
+
 Module NodesetFacts := FSetFacts.Facts(Nodeset).
 
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
+Section WITHENUMERATE.
+
+Variable enumerate_aux: LTL.function -> PMap.t bool -> list node.
+
 Definition match_prog (p: LTL.program) (tp: Linear.program) :=
-  match_program (fun ctx f tf => transf_fundef f = OK tf) eq p tp.
+  match_program (fun ctx f tf => transf_fundef enumerate_aux f = OK tf) eq p tp.
 
 Lemma transf_program_match:
-  forall p tp, transf_program p = OK tp -> match_prog p tp.
+  forall p tp, transf_program enumerate_aux p = OK tp -> match_prog p tp.
 Proof.
   intros. eapply match_transform_partial_program; eauto.
 Qed.
@@ -44,14 +54,14 @@ Lemma functions_translated:
   forall v f,
   Genv.find_funct ge v = Some f ->
   exists tf,
-  Genv.find_funct tge v = Some tf /\ transf_fundef f = OK tf.
+  Genv.find_funct tge v = Some tf /\ transf_fundef enumerate_aux f = OK tf.
 Proof. exact (Genv.find_funct_transf_partial TRANSF). Qed.
 
 Lemma function_ptr_translated:
   forall v f,
   Genv.find_funct_ptr ge v = Some f ->
   exists tf,
-  Genv.find_funct_ptr tge v = Some tf /\ transf_fundef f = OK tf.
+  Genv.find_funct_ptr tge v = Some tf /\ transf_fundef enumerate_aux f = OK tf.
 Proof. exact (Genv.find_funct_ptr_transf_partial TRANSF). Qed.
 
 Lemma symbols_preserved:
@@ -65,7 +75,7 @@ Proof. exact (Genv.senv_transf_partial TRANSF). Qed.
 
 Lemma sig_preserved:
   forall f tf,
-  transf_fundef f = OK tf ->
+  transf_fundef enumerate_aux f = OK tf ->
   Linear.funsig tf = LTL.funsig f.
 Proof.
   unfold transf_fundef, transf_partial_fundef; intros.
@@ -75,7 +85,7 @@ Qed.
 
 Lemma stacksize_preserved:
   forall f tf,
-  transf_function f = OK tf ->
+  transf_function enumerate_aux f = OK tf ->
   Linear.fn_stacksize tf = LTL.fn_stacksize f.
 Proof.
   intros. monadInv H. auto.
@@ -85,7 +95,7 @@ Lemma find_function_translated:
   forall ros ls f,
   LTL.find_function ge ros ls = Some f ->
   exists tf,
-  find_function tge ros ls = Some tf /\ transf_fundef f = OK tf.
+  find_function tge ros ls = Some tf /\ transf_fundef enumerate_aux f = OK tf.
 Proof.
   unfold LTL.find_function; intros; destruct ros; simpl.
   apply functions_translated; auto.
@@ -188,7 +198,7 @@ Qed.
 
 Lemma enumerate_complete:
   forall f enum pc i,
-  enumerate f = OK enum ->
+  enumerate enumerate_aux f = OK enum ->
   f.(LTL.fn_code)!pc = Some i ->
   (reachable f)!!pc = true ->
   In pc enum.
@@ -204,7 +214,7 @@ Qed.
 
 Lemma enumerate_norepet:
   forall f enum,
-  enumerate f = OK enum ->
+  enumerate enumerate_aux f = OK enum ->
   list_norepet enum.
 Proof.
   intros until enum. unfold enumerate.
@@ -320,7 +330,7 @@ Qed.
 
 Lemma find_label_lin:
   forall f tf pc b,
-  transf_function f = OK tf ->
+  transf_function enumerate_aux f = OK tf ->
   f.(LTL.fn_code)!pc = Some b ->
   (reachable f)!!pc = true ->
   exists k,
@@ -333,7 +343,7 @@ Qed.
 
 Lemma find_label_lin_inv:
   forall f tf pc b k,
-  transf_function f = OK tf ->
+  transf_function enumerate_aux f = OK tf ->
   f.(LTL.fn_code)!pc = Some b ->
   (reachable f)!!pc = true ->
   find_label pc (fn_code tf) = Some k ->
@@ -412,7 +422,7 @@ Qed.
 
 Lemma unique_labels_transf_function:
   forall f tf,
-  transf_function f = OK tf ->
+  transf_function enumerate_aux f = OK tf ->
   unique_labels (fn_code tf).
 Proof.
   intros. monadInv H. simpl.
@@ -453,7 +463,7 @@ Qed.
 
 Lemma add_branch_correct:
   forall lbl c k s f tf sp ls m,
-  transf_function f = OK tf ->
+  transf_function enumerate_aux f = OK tf ->
   is_tail k tf.(fn_code) ->
   find_label lbl tf.(fn_code) = Some c ->
   plus step tge (State s tf sp (add_branch lbl k) ls m)
@@ -487,7 +497,7 @@ Qed.
 Inductive match_stackframes: LTL.stackframe -> Linear.stackframe -> Prop :=
   | match_stackframe_intro:
       forall f sp bb ls tf c,
-      transf_function f = OK tf ->
+      transf_function enumerate_aux f = OK tf ->
       (forall pc, In pc (successors_block bb) -> (reachable f)!!pc = true) ->
       is_tail c tf.(fn_code) ->
       match_stackframes
@@ -498,7 +508,7 @@ Inductive match_states: LTL.state -> Linear.state -> Prop :=
   | match_states_add_branch:
       forall s f sp pc ls m tf ts c
         (STACKS: list_forall2 match_stackframes s ts)
-        (TRF: transf_function f = OK tf)
+        (TRF: transf_function enumerate_aux f = OK tf)
         (REACH: (reachable f)!!pc = true)
         (TAIL: is_tail c tf.(fn_code)),
       match_states (LTL.State s f sp pc ls m)
@@ -506,7 +516,7 @@ Inductive match_states: LTL.state -> Linear.state -> Prop :=
   | match_states_cond_taken:
       forall s f sp pc ls m tf ts cond args c
         (STACKS: list_forall2 match_stackframes s ts)
-        (TRF: transf_function f = OK tf)
+        (TRF: transf_function enumerate_aux f = OK tf)
         (REACH: (reachable f)!!pc = true)
         (JUMP: eval_condition cond (reglist ls args) m = Some true),
       match_states (LTL.State s f sp pc (undef_regs (destroyed_by_cond cond) ls) m)
@@ -514,7 +524,7 @@ Inductive match_states: LTL.state -> Linear.state -> Prop :=
   | match_states_jumptable:
       forall s f sp pc ls m tf ts arg tbl c n
         (STACKS: list_forall2 match_stackframes s ts)
-        (TRF: transf_function f = OK tf)
+        (TRF: transf_function enumerate_aux f = OK tf)
         (REACH: (reachable f)!!pc = true)
         (ARG: ls (R arg) = Vint n)
         (JUMP: list_nth_z tbl (Int.unsigned n) = Some pc),
@@ -523,7 +533,7 @@ Inductive match_states: LTL.state -> Linear.state -> Prop :=
   | match_states_block:
       forall s f sp bb ls m tf ts c
         (STACKS: list_forall2 match_stackframes s ts)
-        (TRF: transf_function f = OK tf)
+        (TRF: transf_function enumerate_aux f = OK tf)
         (REACH: forall pc, In pc (successors_block bb) -> (reachable f)!!pc = true)
         (TAIL: is_tail c tf.(fn_code)),
       match_states (LTL.Block s f sp bb ls m)
@@ -531,7 +541,7 @@ Inductive match_states: LTL.state -> Linear.state -> Prop :=
   | match_states_call:
       forall s f ls m tf ts,
       list_forall2 match_stackframes s ts ->
-      transf_fundef f = OK tf ->
+      transf_fundef enumerate_aux f = OK tf ->
       match_states (LTL.Callstate s f ls m)
                    (Linear.Callstate ts tf ls m)
   | match_states_return:
@@ -565,7 +575,7 @@ Proof.
   exploit find_label_lin; eauto. intros [k F].
   left; econstructor; split.
   eapply add_branch_correct; eauto.
-  econstructor; eauto.
+  econstructor; try eassumption.
   intros; eapply reachable_successors; eauto.
   eapply is_tail_lin_block; eauto. eapply is_tail_find_label; eauto.
 
@@ -573,7 +583,7 @@ Proof.
   exploit find_label_lin; eauto. intros [k F].
   left; econstructor; split.
   apply plus_one. eapply exec_Lcond_true; eauto.
-  econstructor; eauto.
+  econstructor; try eassumption.
   intros; eapply reachable_successors; eauto.
   eapply is_tail_lin_block; eauto. eapply is_tail_find_label; eauto.
 
@@ -581,7 +591,7 @@ Proof.
   exploit find_label_lin; eauto. intros [k F].
   left; econstructor; split.
   apply plus_one. eapply exec_Ljumptable; eauto.
-  econstructor; eauto.
+  econstructor; try eassumption.
   intros; eapply reachable_successors; eauto.
   eapply is_tail_lin_block; eauto. eapply is_tail_find_label; eauto.
 
@@ -657,23 +667,30 @@ Proof.
   left; econstructor; split.
   apply plus_one. eapply exec_Lcond_false.
   rewrite eval_negate_condition. rewrite H. auto. eauto.
-  rewrite DC. econstructor; eauto.
+  rewrite DC.
+  exact (match_states_add_branch s f sp pc1 _ m tf ts c STACKS TRF REACH1 TAIL).
   (* cond is false: branch is taken *)
-  right; split. simpl; lia. split. auto.  rewrite <- DC. econstructor; eauto.
+  right; split. simpl; lia. split. auto. rewrite <- DC.
+  refine (match_states_cond_taken s f sp pc2 rs m tf ts
+            (negate_condition cond) args (add_branch pc1 c) STACKS TRF REACH2 _).
   rewrite eval_negate_condition. rewrite H. auto.
   (* branch if cond is true *)
   destruct b.
   (* cond is true: branch is taken *)
-  right; split. simpl; lia. split. auto. econstructor; eauto.
+  right; split. simpl; lia. split. auto.
+  exact (match_states_cond_taken s f sp pc1 rs m tf ts
+           cond args (add_branch pc2 c) STACKS TRF REACH1 H).
   (* cond is false: no branch *)
   left; econstructor; split.
   apply plus_one. eapply exec_Lcond_false. eauto. eauto.
-  econstructor; eauto.
+  exact (match_states_add_branch s f sp pc2 _ m tf ts c STACKS TRF REACH2 TAIL).
 
   (* Ljumptable *)
   assert (REACH': (reachable f)!!pc = true).
     apply REACH. simpl. eapply list_nth_z_in; eauto.
-  right; split. simpl; lia. split. auto. econstructor; eauto.
+  right; split. simpl; lia. split. auto.
+  eapply (match_states_jumptable s f sp pc rs m tf ts
+            arg tbl c _ STACKS TRF REACH'); eassumption.
 
   (* Lreturn *)
   left; econstructor; split.
@@ -736,3 +753,7 @@ Proof.
 Qed.
 
 End LINEARIZATION.
+
+End WITHENUMERATE.
+
+End WITHCONFIG.

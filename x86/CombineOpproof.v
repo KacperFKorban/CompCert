@@ -18,8 +18,13 @@ Require Import Coqlib.
 Require Import Integers Values Memory.
 Require Import Op RTL CSEdomain.
 Require Import CombineOp.
+Require Compopts.
+
+
 
 Section COMBINE.
+
+Context {opts: Compopts.config}.
 
 Variable ge: genv.
 Variable sp: val.

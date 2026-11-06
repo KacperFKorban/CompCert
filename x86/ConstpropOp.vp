@@ -19,6 +19,10 @@ Require Import Op Registers.
 Require Import ValueDomain ValueAOp.
 Require SelectOp.
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 (** * Converting known values to constants *)
 
 Definition Olea_ptr (a: addressing) := if Archi.ptr64 then Oleal a else Olea a.
@@ -431,3 +435,5 @@ Nondetfunction op_strength_reduction
   | Omulfs, r1 :: r2 :: nil, FS n1 :: v2 :: nil => make_mulfsimm n1 r2 r1 r2
   | _, _, _ => (op, args)
   end.
+
+End WITHOPTIONS.

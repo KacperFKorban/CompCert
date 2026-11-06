@@ -18,6 +18,11 @@ Require Import AST Linking.
 Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Op Locations LTL.
 Require Import Tunneling.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Definition match_prog (p tp: program) :=
   match_program (fun ctx f tf => tf = tunnel_fundef f) eq p tp.
@@ -712,3 +717,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHCONFIG.

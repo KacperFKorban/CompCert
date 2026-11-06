@@ -15,6 +15,11 @@
 Require Import Coqlib.
 Require Import Memory Separation.
 Require Import Bounds.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** The general shape of activation records is as follows,
   from bottom (lowest offsets) to top:
@@ -138,3 +143,5 @@ Proof.
   split. apply align_divides; lia.
   unfold ora, olink; auto using Z.divide_mul_l, Z.divide_add_r, Z.divide_refl.
 Qed.
+
+End WITHCONFIG.

@@ -17,6 +17,10 @@ Require Import AST Linking Builtins.
 Require Import Memory Registers Op RTL.
 Require Import ValueDomain ValueAnalysis NeedDomain NeedOp.
 
+Section WITHOPTIONS1.
+
+Context {opts: Compopts.config}.
+
 (** * Part 1: the static analysis *)
 
 Definition add_need_all (r: reg) (ne: nenv) : nenv :=
@@ -174,7 +178,13 @@ Definition transfer (f: function) (dm: defmap) (approx: PMap.t VA.t)
       (add_opt_need_all optarg ne, nmem_dead_stack f.(fn_stacksize))
   end.
 
+End WITHOPTIONS1.
+
 Module DS := Backward_Dataflow_Solver(NA)(NodeSetBackward).
+
+Section WITHOPTIONS2.
+
+Context {opts: Compopts.config}.
 
 Definition analyze (f: function) (dm: defmap) (approx: PMap.t VA.t): option (PMap.t NA.t) :=
   DS.fixpoint f.(fn_code) successors_instr
@@ -253,3 +263,5 @@ Definition transf_fundef (dm: defmap) (rm: romem) (fd: fundef) : res fundef :=
 Definition transf_program (p: program) : res program :=
   transform_partial_program (transf_fundef (prog_defmap p) (romem_for p)) p.
 
+
+End WITHOPTIONS2.

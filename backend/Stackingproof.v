@@ -20,6 +20,11 @@ Require Import Values Memory Separation Events Globalenvs Smallstep.
 Require Import LTL Op Locations Linear Mach.
 Require Import Bounds Conventions Stacklayout Lineartyping.
 Require Import Stacking.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Local Open Scope sep_scope.
 
@@ -2216,3 +2221,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHCONFIG.

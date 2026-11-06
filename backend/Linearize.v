@@ -16,6 +16,8 @@ From Coq Require Import FSets FSetAVL.
 Require Import Coqlib Maps Ordered Errors Lattice Kildall.
 Require Import AST Op Locations LTL Linear.
 
+
+
 Open Scope error_monad_scope.
 
 (** To translate from LTL to Linear, we must lay out the nodes
@@ -77,7 +79,10 @@ Open Scope error_monad_scope.
   of a reachable instruction are reachable, by the very
   definition of reachability. *)
 
+
+
 Module DS := Dataflow_Solver(LBoolean)(NodeSetForward).
+
 
 Definition reachable_aux (f: LTL.function) : option (PMap.t bool) :=
   DS.fixpoint
@@ -91,14 +96,12 @@ Definition reachable (f: LTL.function) : PMap.t bool :=
   | Some rs => rs
   end.
 
-(** We then enumerate the nodes of reachable blocks.
-  This task is performed by external, untrusted Caml code. *)
-
-Parameter enumerate_aux: LTL.function -> PMap.t bool -> list node.
-
 (** Now comes the a posteriori validation of a node enumeration. *)
 
+
+
 Module Nodeset := FSetAVL.Make(OrderedPositive).
+
 
 (** Build a [Nodeset.t] from a list of nodes, checking that the list
   contains no duplicates. *)
@@ -121,6 +124,12 @@ Definition check_reachable_aux
 Definition check_reachable
      (f: LTL.function) (reach: PMap.t bool) (s: Nodeset.t) : bool :=
   PTree.fold (check_reachable_aux reach s) f.(LTL.fn_code) true.
+
+Section WITHENUMERATE.
+
+(** The external, untrusted Caml code proposes an order for reachable
+    blocks.  [enumerate] checks it for duplicates and completeness. *)
+Variable enumerate_aux: LTL.function -> PMap.t bool -> list node.
 
 Definition enumerate (f: LTL.function) : res (list node) :=
   let reach := reachable f in
@@ -215,3 +224,5 @@ Definition transf_fundef (f: LTL.fundef) : res Linear.fundef :=
 
 Definition transf_program (p: LTL.program) : res Linear.program :=
   transform_partial_program transf_fundef p.
+
+End WITHENUMERATE.

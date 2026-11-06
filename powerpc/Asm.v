@@ -25,6 +25,7 @@ Require Import Smallstep.
 Require Import Locations.
 Require Import Stacklayout.
 Require Import Conventions.
+Require Compopts.
 
 (** * Abstract syntax *)
 
@@ -84,6 +85,10 @@ Module PregEq.
 End PregEq.
 
 Module Pregmap := EMap(PregEq).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** Conventional names for stack pointer ([SP]) and return address ([RA]) *)
 
@@ -1300,3 +1305,5 @@ Definition data_preg (r: preg) : bool :=
   | CARRY => false
   | _ => true
   end.
+
+End WITHCONFIG.

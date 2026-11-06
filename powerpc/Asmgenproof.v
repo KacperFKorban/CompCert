@@ -17,6 +17,11 @@ Require Import Integers Floats AST Linking.
 Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Op Locations Mach Conventions Asm.
 Require Import Asmgen Asmgenproof0 Asmgenproof1.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Local Transparent Archi.ptr64.
 
@@ -1026,3 +1031,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHCONFIG.

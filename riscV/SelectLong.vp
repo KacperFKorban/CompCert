@@ -23,6 +23,10 @@ Require Import AST Integers Floats.
 Require Import Op CminorSel.
 Require Import SelectOp SplitLong.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 Local Open Scope cminorsel_scope.
 Local Open Scope string_scope.
 
@@ -362,3 +366,5 @@ Definition singleoflongu (e: expr) :=
   Eop Osingleoflongu (e:::Enil).
 
 End SELECT.
+
+End WITHCONFIG.

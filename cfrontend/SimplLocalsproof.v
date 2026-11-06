@@ -21,6 +21,10 @@ Require Import Ctypes Cop Clight SimplLocals.
 Module VSF := FSetFacts.Facts(VSet).
 Module VSP := FSetProperties.Properties(VSet).
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 Definition match_prog (p tp: program) : Prop :=
     match_program (fun ctx f tf => transf_fundef f = OK tf) eq p tp
  /\ prog_types tp = prog_types p.
@@ -2303,3 +2307,5 @@ Local Transparent Linker_fundef.
   destruct e; inv H2. exists (Internal x); split; auto. simpl; rewrite EQ; auto.
   destruct andb; inv H2. econstructor; split; eauto. 
 Qed.
+
+End WITHOPTIONS.

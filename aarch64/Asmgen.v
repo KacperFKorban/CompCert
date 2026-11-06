@@ -16,6 +16,7 @@ From Coq Require Import Recdef Zwf.
 Require Import Zbits Coqlib Errors AST Integers Floats Op.
 Require Import Locations Mach Asm.
 Require SelectOp.
+Require Compopts.
 
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -88,6 +89,9 @@ Fixpoint run (len: nat) (s: state) (x: Z) : bool :=
   end.
 
 End Automaton.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 (** The following function determines the candidate length [e],
     ensuring that [x] is a repetition [BB...B] 
@@ -1165,3 +1169,5 @@ Definition transf_fundef (f: Mach.fundef) : res Asm.fundef :=
 
 Definition transf_program (p: Mach.program) : res Asm.program :=
   transform_partial_program transf_fundef p.
+
+End WITHCONFIG.

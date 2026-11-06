@@ -17,6 +17,11 @@ Require Import Coqlib Zbits.
 Require Import AST Integers Floats Values Memory Globalenvs Events.
 Require Import Cminor Op CminorSel.
 Require Import SelectOp SelectOpproof SplitLong SplitLongproof SelectLong SelectLongproof SelectDiv.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Local Open Scope cminorsel_scope.
 
@@ -971,3 +976,5 @@ Proof.
 Qed.
 
 End CMCONSTRS.
+
+End WITHCONFIG.

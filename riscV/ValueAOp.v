@@ -14,6 +14,10 @@ Require Import Coqlib Compopts.
 Require Import AST Integers Floats Values Memory Globalenvs.
 Require Import Op RTL ValueDomain.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 (** Value analysis for RISC V operators *)
 
 Definition eval_static_condition (cond: condition) (vl: list aval): abool :=
@@ -218,3 +222,5 @@ Qed.
 
 End SOUNDNESS.
 
+
+End WITHCONFIG.

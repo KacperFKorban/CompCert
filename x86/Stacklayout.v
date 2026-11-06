@@ -16,6 +16,11 @@ Require Import Coqlib.
 Require Import AST Memory Separation.
 Require Import Bounds.
 Require Archi.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Local Open Scope sep_scope.
 
@@ -150,3 +155,5 @@ Proof.
   split. apply align_divides; lia.
   apply align_divides; lia.
 Qed.
+
+End WITHCONFIG.

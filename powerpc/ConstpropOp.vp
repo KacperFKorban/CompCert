@@ -18,6 +18,10 @@ Require Import AST Integers Floats.
 Require Import Op Registers.
 Require Import ValueDomain ValueAOp.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 (** * Converting known values to constants *)
 
 Definition const_for_result (a: aval) : option operation :=
@@ -351,3 +355,5 @@ Nondetfunction addr_strength_reduction
   end.
 
 End STRENGTH_REDUCTION.
+
+End WITHCONFIG.

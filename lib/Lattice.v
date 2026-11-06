@@ -31,7 +31,9 @@ Local Unset Case Analysis Schemes.
   [bot], and an upper bound operation [lub].
   Note that we do not demand that [lub] computes the least upper bound. *)
 
-Module Type SEMILATTICE.
+(** The data, equality, and order of a semi-lattice, without fixing its join.
+    Runtime joins can share this structure and supply their own upper-bound proofs. *)
+Module Type SEMILATTICE_BASE.
 
   Parameter t: Type.
   Parameter eq: t -> t -> Prop.
@@ -45,6 +47,11 @@ Module Type SEMILATTICE.
   Axiom ge_trans: forall x y z, ge x y -> ge y z -> ge x z.
   Parameter bot: t.
   Axiom ge_bot: forall x, ge x bot.
+End SEMILATTICE_BASE.
+
+Module Type SEMILATTICE.
+
+  Include SEMILATTICE_BASE.
   Parameter lub: t -> t -> t.
   Axiom ge_lub_left: forall x y, ge (lub x y) x.
   Axiom ge_lub_right: forall x y, ge (lub x y) y.
@@ -62,6 +69,15 @@ Module Type SEMILATTICE_WITH_TOP.
 
 End SEMILATTICE_WITH_TOP.
 
+(** A base structure with a greatest element, independent of any join. *)
+Module Type SEMILATTICE_WITH_TOP_BASE.
+
+  Include SEMILATTICE_BASE.
+  Parameter top: t.
+  Axiom ge_top: forall x, ge top x.
+
+End SEMILATTICE_WITH_TOP_BASE.
+
 (** * Semi-lattice over maps *)
 
 Set Implicit Arguments.
@@ -70,7 +86,7 @@ Set Implicit Arguments.
   a semi-lattice structure over finite maps from positive numbers to [L.t].
   The default value for these maps is [L.bot].  Bottom elements are not smashed. *)
 
-Module LPMap1(L: SEMILATTICE) <: SEMILATTICE.
+Module LPMap1_base(L: SEMILATTICE_BASE) <: SEMILATTICE_BASE.
 
 Definition t := PTree.t L.t.
 
@@ -368,11 +384,18 @@ Qed.
 
 End COMBINE.
 
-Definition lub (x y: t) : t :=
+(** Combine maps with the join supplied by the caller. *)
+Section JOIN.
+
+Variable join: L.t -> L.t -> L.t.
+Hypothesis join_ge_left: forall x y, L.ge (join x y) x.
+Hypothesis join_ge_right: forall x y, L.ge (join x y) y.
+
+Definition lub_with (x y: t) : t :=
   combine
     (fun a b =>
        match a, b with
-       | Some u, Some v => Some (L.lub u v)
+       | Some u, Some v => Some (join u v)
        | None, _ => b
        | _, None => a
        end)
@@ -389,27 +412,43 @@ Proof.
   auto. contradiction. contradiction. intros; apply L.eq_refl.
 Qed.
 
-Lemma ge_lub_left:
-  forall x y, ge (lub x y) x.
+Lemma ge_lub_with_left:
+  forall x y, ge (lub_with x y) x.
 Proof.
-  unfold ge, lub; intros.
+  unfold ge, lub_with; intros.
   eapply L.ge_trans. apply L.ge_refl. apply gcombine_bot; auto.
   unfold get. destruct x!p. destruct y!p.
-  apply L.ge_lub_left.
+  apply join_ge_left.
   apply L.ge_refl. apply L.eq_refl.
   apply L.ge_bot.
 Qed.
 
-Lemma ge_lub_right:
-  forall x y, ge (lub x y) y.
+Lemma ge_lub_with_right:
+  forall x y, ge (lub_with x y) y.
 Proof.
-  unfold ge, lub; intros.
+  unfold ge, lub_with; intros.
   eapply L.ge_trans. apply L.ge_refl. apply gcombine_bot; auto.
   unfold get. destruct y!p. destruct x!p.
-  apply L.ge_lub_right.
+  apply join_ge_right.
   apply L.ge_refl. apply L.eq_refl.
   apply L.ge_bot.
 Qed.
+
+End JOIN.
+
+End LPMap1_base.
+
+(** The usual map lattice, with the join fixed by [L]. *)
+Module LPMap1(L: SEMILATTICE) <: SEMILATTICE.
+
+Module Base := LPMap1_base(L).
+Include Base.
+
+Definition lub := lub_with L.lub.
+Lemma ge_lub_left: forall x y, ge (lub x y) x.
+Proof. apply ge_lub_with_left. exact L.ge_lub_left. Qed.
+Lemma ge_lub_right: forall x y, ge (lub x y) y.
+Proof. apply ge_lub_with_right. exact L.ge_lub_right. Qed.
 
 End LPMap1.
 
@@ -417,7 +456,7 @@ End LPMap1.
   a semi-lattice-with-top structure over finite maps from positive numbers to [L.t].
   The default value for these maps is [L.top].  Bottom elements are smashed. *)
 
-Module LPMap(L: SEMILATTICE_WITH_TOP) <: SEMILATTICE_WITH_TOP.
+Module LPMap_base(L: SEMILATTICE_WITH_TOP_BASE) <: SEMILATTICE_WITH_TOP_BASE.
 
 Inductive t' : Type :=
   | Bot: t'
@@ -528,13 +567,20 @@ Proof.
   unfold ge; intros. rewrite get_top. apply L.ge_top.
 Qed.
 
-Module LM := LPMap1(L).
+Module LM := LPMap1_base(L).
 
-Definition opt_lub (x y: L.t) : option L.t :=
-  let z := L.lub x y in
+(** Combine maps with the join supplied by the caller. *)
+Section JOIN.
+
+Variable join: L.t -> L.t -> L.t.
+Hypothesis join_ge_left: forall x y, L.ge (join x y) x.
+Hypothesis join_ge_right: forall x y, L.ge (join x y) y.
+
+Definition opt_lub_with (x y: L.t) : option L.t :=
+  let z := join x y in
   if L.beq z L.top then None else Some z.
 
-Definition lub (x y: t) : t :=
+Definition lub_with (x y: t) : t :=
   match x, y with
   | Bot, _ => y
   | _, Bot => x
@@ -543,7 +589,7 @@ Definition lub (x y: t) : t :=
         (LM.combine
            (fun a b =>
               match a, b with
-              | Some u, Some v => opt_lub u v
+              | Some u, Some v => opt_lub_with u v
               | _, _ => None
               end)
            m n)
@@ -560,36 +606,52 @@ Proof.
   auto. contradiction. contradiction. intros; apply L.eq_refl.
 Qed.
 
-Lemma ge_lub_left:
-  forall x y, ge (lub x y) x.
+Lemma ge_lub_with_left:
+  forall x y, ge (lub_with x y) x.
 Proof.
-  unfold ge, lub; intros. destruct x; destruct y.
+  unfold ge, lub_with; intros. destruct x; destruct y.
   rewrite get_bot. apply L.ge_bot.
   rewrite get_bot. apply L.ge_bot.
   apply L.ge_refl. apply L.eq_refl.
   eapply L.ge_trans. apply L.ge_refl. apply gcombine_top; auto.
   unfold get. destruct t0!p. destruct t1!p.
-  unfold opt_lub. destruct (L.beq (L.lub t2 t3) L.top) eqn:E.
-  apply L.ge_top. apply L.ge_lub_left.
+  unfold opt_lub_with. destruct (L.beq (join t2 t3) L.top) eqn:E.
+  apply L.ge_top. apply join_ge_left.
   apply L.ge_top.
   apply L.ge_top.
 Qed.
 
-Lemma ge_lub_right:
-  forall x y, ge (lub x y) y.
+Lemma ge_lub_with_right:
+  forall x y, ge (lub_with x y) y.
 Proof.
-  unfold ge, lub; intros. destruct x; destruct y.
+  unfold ge, lub_with; intros. destruct x; destruct y.
   rewrite get_bot. apply L.ge_bot.
   apply L.ge_refl. apply L.eq_refl.
   rewrite get_bot. apply L.ge_bot.
   eapply L.ge_trans. apply L.ge_refl. apply gcombine_top; auto.
   unfold get. destruct t0!p; destruct t1!p.
-  unfold opt_lub. destruct (L.beq (L.lub t2 t3) L.top) eqn:E.
-  apply L.ge_top. apply L.ge_lub_right.
+  unfold opt_lub_with. destruct (L.beq (join t2 t3) L.top) eqn:E.
+  apply L.ge_top. apply join_ge_right.
   apply L.ge_top.
   apply L.ge_top.
   apply L.ge_top.
 Qed.
+
+End JOIN.
+
+End LPMap_base.
+
+(** The usual map lattice with top, with the join fixed by [L]. *)
+Module LPMap(L: SEMILATTICE_WITH_TOP) <: SEMILATTICE_WITH_TOP.
+
+Module Base := LPMap_base(L).
+Include Base.
+
+Definition lub := lub_with L.lub.
+Lemma ge_lub_left: forall x y, ge (lub x y) x.
+Proof. apply ge_lub_with_left. exact L.ge_lub_left. Qed.
+Lemma ge_lub_right: forall x y, ge (lub x y) y.
+Proof. apply ge_lub_with_right. exact L.ge_lub_right. Qed.
 
 End LPMap.
 

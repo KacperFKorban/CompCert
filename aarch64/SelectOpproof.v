@@ -16,6 +16,7 @@ Require Import Coqlib Zbits.
 Require Import AST Integers Floats Values Memory Builtins Globalenvs.
 Require Import Cminor Op CminorSel.
 Require Import SelectOp.
+Require Compopts.
 
 Local Open Scope cminorsel_scope.
 Local Transparent Archi.ptr64.
@@ -74,6 +75,8 @@ Ltac TrivialExists :=
 (** * Correctness of the smart constructors *)
 
 Section CMCONSTR.
+
+Context {opts: Compopts.config}.
 
 Variable ge: genv.
 Variable sp: val.

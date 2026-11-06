@@ -25,6 +25,10 @@ Open Scope list_scope.
 
 Module VSet := FSetAVL.Make(OrderedPositive).
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 (** The set of local variables that can be lifted to temporaries,
   because they are scalar and their address is not taken. *)
 
@@ -297,3 +301,5 @@ Definition transf_program (p: program) : res program :=
         prog_types := prog_types p;
         prog_comp_env := prog_comp_env p;
         prog_comp_env_eq := prog_comp_env_eq p |}.
+
+End WITHOPTIONS.

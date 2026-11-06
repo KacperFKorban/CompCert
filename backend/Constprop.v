@@ -21,6 +21,10 @@ Require Import Op Registers RTL.
 Require Import Liveness ValueDomain ValueAOp ValueAnalysis.
 Require Import ConstpropOp.
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 (** The code transformation builds on the results of the static analysis
   of values from module [ValueAnalysis].  It proceeds instruction by
   instruction.
@@ -255,3 +259,5 @@ Definition transf_fundef (rm: romem) (fd: fundef) : fundef :=
 Definition transf_program (p: program) : program :=
   let rm := romem_for p in
   transform_program (transf_fundef rm) p.
+
+End WITHOPTIONS.

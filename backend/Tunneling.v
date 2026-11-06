@@ -119,6 +119,8 @@ Definition record_conds_1 (cu: code * U.t) : code * U.t * bool :=
 Definition measure_state (cu: code * U.t) : nat :=
   PTree_Properties.cardinal (fst cu).
 
+(** Keep the termination construction transparent: it contains the computed
+    union-find result used by the following transformation. *)
 Function record_conds (cu: code * U.t) {measure measure_state cu} : U.t :=
   let (cu', changed) := record_conds_1 cu in
   if changed then record_conds cu' else snd cu.
@@ -149,7 +151,7 @@ Proof.
   unfold record_conds_1, measure_state; intros. 
   destruct A as [_ A]. rewrite teq in A. simpl in *.
   lia.
-Qed.
+Defined.
 
 Definition record_gotos (f: LTL.function) : U.t :=
   record_conds (f.(fn_code), record_branches f).

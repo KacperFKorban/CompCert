@@ -349,11 +349,15 @@ Qed.
 
 Require Import Errors.
 
+Section WITHBRANCHHEURISTIC.
+
+Variable more_likely: CminorSel.condexpr -> CminorSel.stmt -> CminorSel.stmt -> bool.
+
 Definition match_prog (p: CminorSel.program) (tp: RTL.program) :=
-  match_program (fun cu f tf => transl_fundef f = Errors.OK tf) eq p tp.
+  match_program (fun cu f tf => transl_fundef more_likely f = Errors.OK tf) eq p tp.
 
 Lemma transf_program_match:
-  forall p tp, transl_program p = OK tp -> match_prog p tp.
+  forall p tp, transl_program more_likely p = OK tp -> match_prog p tp.
 Proof.
   intros. apply match_transform_partial_program; auto.
 Qed.
@@ -380,7 +384,7 @@ Lemma function_ptr_translated:
   forall (b: block) (f: CminorSel.fundef),
   Genv.find_funct_ptr ge b = Some f ->
   exists tf,
-  Genv.find_funct_ptr tge b = Some tf /\ transl_fundef f = OK tf.
+  Genv.find_funct_ptr tge b = Some tf /\ transl_fundef more_likely f = OK tf.
 Proof.
   exact (Genv.find_funct_ptr_transf_partial TRANSL).
 Qed.
@@ -389,20 +393,20 @@ Lemma functions_translated:
   forall (v: val) (f: CminorSel.fundef),
   Genv.find_funct ge v = Some f ->
   exists tf,
-  Genv.find_funct tge v = Some tf /\ transl_fundef f = OK tf.
+  Genv.find_funct tge v = Some tf /\ transl_fundef more_likely f = OK tf.
 Proof.
   exact (Genv.find_funct_transf_partial TRANSL).
 Qed.
 
 Lemma sig_transl_function:
   forall (f: CminorSel.fundef) (tf: RTL.fundef),
-  transl_fundef f = OK tf ->
+  transl_fundef more_likely f = OK tf ->
   RTL.funsig tf = CminorSel.funsig f.
 Proof.
   intros until tf. unfold transl_fundef, transf_partial_fundef.
   case f; intro.
   unfold transl_function. 
-  case (transl_fun f0 (init_state)); simpl; intros.
+  case (transl_fun more_likely f0 (init_state)); simpl; intros.
   discriminate.
   destruct p. simpl in H. inversion H. reflexivity.
   intro. inversion H. reflexivity.
@@ -1236,7 +1240,7 @@ Inductive match_states: CminorSel.state -> RTL.state -> Prop :=
                    (RTL.State cs tf sp ns rs tm)
   | match_callstate:
       forall f args targs k m tm cs tf
-        (TF: transl_fundef f = OK tf)
+        (TF: transl_fundef more_likely f = OK tf)
         (MS: match_stacks k cs)
         (LD: Val.lessdef_list args targs)
         (MEXT: Mem.extends m tm),
@@ -1598,3 +1602,5 @@ Proof.
 Qed.
 
 End CORRECTNESS.
+
+End WITHBRANCHHEURISTIC.

@@ -19,6 +19,10 @@ Require Import Op Registers RTL.
 Require Import ValueDomain ValueAOp ValueAnalysis.
 Require Import CSEdomain CombineOp CombineOpproof CSE.
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 Definition match_prog (prog tprog: RTL.program) :=
   match_program (fun cu f tf => transf_fundef (prog_defmap cu) (romem_for cu) f = OK tf) eq prog tprog.
 
@@ -1591,3 +1595,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHOPTIONS.

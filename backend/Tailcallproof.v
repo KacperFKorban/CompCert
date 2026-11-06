@@ -15,6 +15,11 @@
 Require Import Coqlib Maps Integers AST Linking.
 Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Op Registers RTL Conventions Tailcall.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** * Syntactic properties of the code transformation *)
 
@@ -608,3 +613,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHCONFIG.

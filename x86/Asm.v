@@ -15,6 +15,9 @@
 Require Import Coqlib Maps.
 Require Import AST Integers Floats Values Memory Events Globalenvs Smallstep.
 Require Import Locations Stacklayout Conventions.
+Require Compopts.
+
+
 
 (** * Abstract syntax *)
 
@@ -303,12 +306,18 @@ Definition program := AST.program fundef unit.
 Lemma preg_eq: forall (x y: preg), {x=y} + {x<>y}.
 Proof. decide equality. apply ireg_eq. apply freg_eq. decide equality. Defined.
 
+
+
 Module PregEq.
   Definition t := preg.
   Definition eq := preg_eq.
 End PregEq.
 
+
+
+
 Module Pregmap := EMap(PregEq).
+
 
 Definition regset := Pregmap.t val.
 Definition genv := Genv.t fundef unit.
@@ -343,6 +352,9 @@ Fixpoint set_res (res: builtin_res preg) (v: val) (rs: regset) : regset :=
   | BR_none => rs
   | BR_splitlong hi lo => set_res lo (Val.loword v) (set_res hi (Val.hiword v) rs)
   end.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 Section RELSEM.
 
@@ -1223,3 +1235,6 @@ Definition data_preg (r: preg) : bool :=
   | RA => false
   end.
 
+
+
+End WITHCONFIG.

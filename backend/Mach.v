@@ -29,6 +29,9 @@ Require Import Op.
 Require Import Locations.
 Require Import Conventions.
 Require Stacklayout.
+Require Compopts.
+
+
 
 (** * Abstract syntax *)
 
@@ -124,12 +127,18 @@ Definition load_stack (m: mem) (sp: val) (ty: typ) (ofs: ptrofs) :=
 Definition store_stack (m: mem) (sp: val) (ty: typ) (ofs: ptrofs) (v: val) :=
   Mem.storev (chunk_of_type ty) m (Val.offset_ptr sp ofs) v.
 
+
+
 Module RegEq.
   Definition t := mreg.
   Definition eq := mreg_eq.
 End RegEq.
 
+
+
+
 Module Regmap := EMap(RegEq).
+
 
 Definition regset := Regmap.t val.
 
@@ -155,6 +164,9 @@ Proof.
   destruct H. subst a. apply Regmap.gss.
   unfold Regmap.set. destruct (RegEq.eq r a); auto.
 Qed.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 Definition undef_caller_save_regs (rs: regset) : regset :=
   fun r => if is_callee_save r then rs r else Vundef.
@@ -502,3 +514,6 @@ Lemma wf_initial:
 Proof.
   intros. inv H. fold ge. constructor. constructor.
 Qed.
+
+
+End WITHCONFIG.

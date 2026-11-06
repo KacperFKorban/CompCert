@@ -17,6 +17,10 @@ Require Import Integers Floats Values Memory Globalenvs Events.
 Require Import Op Registers RTL ValueDomain ValueAOp ValueAnalysis.
 Require Import ConstpropOp.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 Local Transparent Archi.ptr64.
 
 Section STRENGTH_REDUCTION.
@@ -838,3 +842,5 @@ Proof.
 Qed.
 
 End STRENGTH_REDUCTION.
+
+End WITHCONFIG.

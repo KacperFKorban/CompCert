@@ -17,6 +17,7 @@ Require Import AST Integers Floats.
 Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Locations Conventions.
 Require Stacklayout.
+Require Compopts.
 
 (** * Abstract syntax *)
 
@@ -88,6 +89,10 @@ Module PregEq.
 End PregEq.
 
 Module Pregmap := EMap(PregEq).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Definition preg_of_iregsp (r: iregsp) : preg :=
   match r with RR1 r => IR r | XSP => SP end.
@@ -1341,3 +1346,5 @@ Definition data_preg (r: preg) : bool :=
   | SP => true
   | PC => false
   end.
+
+End WITHCONFIG.

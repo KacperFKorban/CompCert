@@ -295,14 +295,27 @@ Definition lt_state (s1 s2: state) : Prop :=
   lex_ord lt lt (PTree_Properties.cardinal s1.(gr), size_worklist s1.(wrk))
                 (PTree_Properties.cardinal s2.(gr), size_worklist s2.(wrk)).
 
+(** Structural induction on the two finite measures builds accessibility
+    without opaque well-foundedness combinators, so [WfIter] can run in Rocq. *)
 Lemma lt_state_wf: well_founded lt_state.
 Proof.
-  set (f := fun s => (PTree_Properties.cardinal s.(gr), size_worklist s.(wrk))).
-  change (well_founded (fun s1 s2 => lex_ord lt lt (f s1) (f s2))).
-  apply wf_inverse_image.
-  apply wf_lex_ord.
-  apply lt_wf. apply lt_wf.
-Qed.
+  assert (ACC: forall n m s,
+    (PTree_Properties.cardinal s.(gr) < n)%nat ->
+    (size_worklist s.(wrk) < m)%nat -> Acc lt_state s).
+  {
+    induction n as [ | n IHn].
+    - intros m s C W; lia.
+    - induction m as [ | m IHm].
+      + intros s C W; lia.
+      + intros s C W. constructor; intros s' LT.
+        unfold lt_state in LT. inv LT.
+        * apply IHn with (m := S (size_worklist s'.(wrk))); lia.
+        * apply IHm; lia.
+  }
+  intro s.
+  apply ACC with (n := S (PTree_Properties.cardinal s.(gr)))
+                 (m := S (size_worklist s.(wrk))); lia.
+Defined.
 
 Lemma transition_decreases:
   forall s s', transition s = inr _ s' -> lt_state s' s.
@@ -315,7 +328,7 @@ Proof.
   destruct ((gr s)!y) as [succs'|] eqn:?.
   inv H. simpl. apply lex_ord_left. eapply PTree_Properties.cardinal_remove; eauto.
   inv H. simpl. apply lex_ord_right. lia.
-Qed.
+Defined.
 
 End POSTORDER.
 

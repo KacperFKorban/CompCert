@@ -27,25 +27,23 @@ Definition funenv : Type := PTree.t function.
 
 Definition size_fenv (fenv: funenv) := PTree_Properties.cardinal fenv.
 
-Parameter inlining_info: Type.  (* abstract type, implemented on the Caml side *)
-
-Parameter inlining_analysis: program -> inlining_info.
-
-Parameter should_inline: inlining_info -> ident -> function -> bool.
-
-Definition add_globdef (io: inlining_info) (fenv: funenv) (idg: ident * globdef fundef unit) : funenv :=
+Definition add_globdef (should_inline: ident -> function -> bool)
+                       (fenv: funenv) (idg: ident * globdef fundef unit) : funenv :=
   match idg with
   | (id, Gfun (Internal f)) =>
-      if should_inline io id f
+      if should_inline id f
       then PTree.set id f fenv
       else PTree.remove id fenv
   | (id, _) =>
       PTree.remove id fenv
   end.
 
-Definition funenv_program (p: program) : funenv :=
-  let io := inlining_analysis p in
-  List.fold_left (add_globdef io) p.(prog_defs) (PTree.empty function).
+(** Decide which functions may be inlined, after one analysis of the program. *)
+Definition funenv_program
+    (inlining_heuristic: program -> ident -> function -> bool)
+    (p: program) : funenv :=
+  let should_inline := inlining_heuristic p in
+  List.fold_left (add_globdef should_inline) p.(prog_defs) (PTree.empty function).
 
 (** State monad *)
 
@@ -459,7 +457,8 @@ Definition transf_function (fenv: funenv) (f: function) : Errors.res function :=
 Definition transf_fundef (fenv: funenv) (fd: fundef) : Errors.res fundef :=
   AST.transf_partial_fundef (transf_function fenv) fd.
 
-Definition transf_program (p: program): Errors.res program :=
-  let fenv := funenv_program p in
+Definition transf_program
+    (inlining_heuristic: program -> ident -> function -> bool)
+    (p: program): Errors.res program :=
+  let fenv := funenv_program inlining_heuristic p in
   AST.transform_partial_program (transf_fundef fenv) p.
-

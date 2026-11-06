@@ -14,6 +14,10 @@ Require Import Coqlib Compopts.
 Require Import AST Integers Floats Values Memory Globalenvs.
 Require Import Op RTL ValueDomain.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 (** Value analysis for AArch64 operators *)
 
 Definition eval_static_shift (s: shift) (v: aval) (n: amount32) : aval :=
@@ -317,3 +321,5 @@ Qed.
 
 End SOUNDNESS.
 
+
+End WITHCONFIG.

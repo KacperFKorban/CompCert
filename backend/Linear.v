@@ -19,6 +19,11 @@
 Require Import Coqlib.
 Require Import AST Integers Values Memory Events Globalenvs Smallstep.
 Require Import Op Locations LTL Conventions.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** * Abstract syntax *)
 
@@ -265,3 +270,5 @@ Inductive final_state: state -> int -> Prop :=
 
 Definition semantics (p: program) :=
   Semantics step (initial_state p) final_state (Genv.globalenv p).
+
+End WITHCONFIG.

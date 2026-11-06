@@ -19,6 +19,10 @@ Require Import Values Memory Events.
 Require Import Op Registers RTL.
 Require Import ValueDomain ValueAnalysis CSEdomain CombineOp.
 
+Section WITHOPTIONS1.
+
+Context {opts: Compopts.config}.
+
 (** The idea behind value numbering algorithms is to associate
   abstract identifiers (``value numbers'') to the contents of registers
   at various program points, and record equations between these
@@ -464,6 +468,8 @@ End REDUCE.
   than [n2] if [n1] is satisfiable whenever [n2] is.  The greatest element
   is, of course, the empty numbering (no equations). *)
 
+End WITHOPTIONS1.
+
 Module Numbering.
   Definition t := numbering.
   Definition ge (n1 n2: numbering) : Prop :=
@@ -485,6 +491,10 @@ End Numbering.
   propagation over extended basic blocks defined in library [Kildall]. *)
 
 Module Solver := BBlock_solver(Numbering).
+
+Section WITHOPTIONS2.
+
+Context {opts: Compopts.config}.
 
 (** The transfer function for the dataflow analysis returns the numbering
   ``after'' execution of the instruction at [pc], as a function of the
@@ -683,3 +693,5 @@ Definition transf_fundef (dm: defmap) (rm: romem) (f: fundef) : res fundef :=
 Definition transf_program (p: program) : res program :=
   transform_partial_program (transf_fundef (prog_defmap p) (romem_for p)) p.
 
+
+End WITHOPTIONS2.

@@ -20,6 +20,11 @@ Require Import AST Integers Floats.
 Require Import Values Memory Globalenvs.
 Require Import Op RTL.
 Require Import NeedDomain.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 (** Neededness analysis for RISC-V operators *)
 
@@ -199,3 +204,5 @@ Proof.
 Qed.
 
 End SOUNDNESS.
+
+End WITHCONFIG.

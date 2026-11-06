@@ -54,6 +54,8 @@ Global Hint Extern 2 (_ >= _) => extlia : va.
 
 Section MATCH.
 
+Context {opts: Compopts.config}.
+
 Variable bc: block_classification.
 
 (** * Abstracting the result of conditions (type [option bool]) *)
@@ -5082,7 +5084,7 @@ Qed.
 
 (** * Abstracting RTL register environments *)
 
-Module AVal <: SEMILATTICE_WITH_TOP.
+Module AVal <: SEMILATTICE_WITH_TOP_BASE.
 
   Definition t := aval.
   Definition eq (x y: t) := (x = y).
@@ -5103,14 +5105,36 @@ Module AVal <: SEMILATTICE_WITH_TOP.
   Definition top : t := Vtop.
   Lemma ge_top: forall x, ge top x.
   Proof. intros. apply vge_top. Qed.
+  Section JOIN.
+  Context {opts: Compopts.config}.
+
   Definition lub := vlub.
   Lemma ge_lub_left: forall x y, ge (lub x y) x.
   Proof. exact vge_lub_l. Qed.
   Lemma ge_lub_right: forall x y, ge (lub x y) y.
   Proof. exact vge_lub_r. Qed.
+  End JOIN.
+
 End AVal.
 
-Module AE := LPMap(AVal).
+(** Register environments share their data representation for all options;
+    only their join uses the current abstract-value join. *)
+Module AE.
+
+Module Base := LPMap_base(AVal).
+Include Base.
+
+Section JOIN.
+Context {opts: Compopts.config}.
+
+Definition lub := lub_with AVal.lub.
+Lemma ge_lub_left: forall x y, ge (lub x y) x.
+Proof. apply ge_lub_with_left. exact AVal.ge_lub_left. Qed.
+Lemma ge_lub_right: forall x y, ge (lub x y) y.
+Proof. apply ge_lub_with_right. exact AVal.ge_lub_right. Qed.
+
+End JOIN.
+End AE.
 
 Definition aenv := AE.t.
 
@@ -5215,7 +5239,7 @@ Qed.
 
 (** * Lattice for dataflow analysis *)
 
-Module VA <: SEMILATTICE.
+Module VA <: SEMILATTICE_BASE.
 
   Inductive t' := Bot | State (ae: aenv) (am: amem).
   Definition t := t'.
@@ -5288,6 +5312,9 @@ Module VA <: SEMILATTICE.
     destruct x; simpl; auto.
   Qed.
 
+  Section JOIN.
+  Context {opts: Compopts.config}.
+
   Definition lub (x y: t) : t :=
     match x, y with
     | Bot, _ => y
@@ -5311,6 +5338,8 @@ Module VA <: SEMILATTICE.
     simpl. auto.
     simpl. split. apply AE.ge_lub_right. intros; apply mmatch_lub_r; auto.
   Qed.
+
+  End JOIN.
 
 End VA.
 

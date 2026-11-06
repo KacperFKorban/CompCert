@@ -18,6 +18,9 @@ Require Import Coqlib Ordered Maps Errors Integers Floats.
 Require Import AST Lattice Kildall Memdata.
 Require Archi.
 Require Import Op Registers RTL Locations Conventions RTLtyping LTL.
+Require Compopts.
+
+
 
 (** The validation algorithm used here is described in
   "Validating register allocation and spilling",
@@ -384,6 +387,8 @@ Record equation := Eq {
 (** We use AVL finite sets to represent sets of equations.  Therefore, we need
   total orders over equations and their components. *)
 
+
+
 Module IndexedEqKind <: INDEXED_TYPE.
   Definition t := equation_kind.
   Definition index (x: t) :=
@@ -394,10 +399,16 @@ Module IndexedEqKind <: INDEXED_TYPE.
   Proof. decide equality. Defined.
 End IndexedEqKind.
 
+
+
+
 Module OrderedEqKind := OrderedIndexed(IndexedEqKind).
+
 
 (** This is an order over equations that is lexicographic on [ereg], then
   [eloc], then [ekind]. *)
+
+
 
 Module OrderedEquation <: OrderedType.
   Definition t := equation.
@@ -458,8 +469,11 @@ Module OrderedEquation <: OrderedType.
   Defined.
 End OrderedEquation.
 
+
 (** This is an alternate order over equations that is lexicgraphic on
   [eloc], then [ereg], then [ekind]. *)
+
+
 
 Module OrderedEquation' <: OrderedType.
   Definition t := equation.
@@ -514,8 +528,15 @@ Module OrderedEquation' <: OrderedType.
   Definition eq_dec: forall (x y: t), {x = y} + {x <> y} := OrderedEquation.eq_dec.
 End OrderedEquation'.
 
+
+
+
 Module EqSet := FSetAVLplus.Make(OrderedEquation).
 Module EqSet2 := FSetAVLplus.Make(OrderedEquation').
+
+Section WITHCONFIG1.
+Context {target: Compopts.target_config}.
+
 
 (** We use a redundant representation for sets of equations, comprising
   two AVL finite sets, containing the same elements, but ordered along
@@ -1146,6 +1167,10 @@ Definition transfer (f: RTL.function) (env: regenv) (shapes: PTree.t block_shape
   message.  Errors correspond to [Top].  Sets of equations are ordered
   by inclusion. *)
 
+
+
+End WITHCONFIG1.
+
 Module LEq <: SEMILATTICE.
 
   Definition t := res eqs.
@@ -1249,9 +1274,16 @@ Module LEq <: SEMILATTICE.
 
 End LEq.
 
+
 (** The backward dataflow solver is an instantiation of Kildall's algorithm. *)
 
+
+
 Module DS := Backward_Dataflow_Solver(LEq)(NodeSetBackward).
+
+Section WITHCONFIG2.
+Context {target: Compopts.target_config}.
+
 
 (** The control-flow graph that the solver operates on is the CFG of
   block shapes built by the structural check phase.  Here is its notion
@@ -1352,7 +1384,9 @@ Definition check_function (rtl: RTL.function) (ltl: LTL.function) (env: regenv):
 (** [regalloc] is the external register allocator.  It is written in OCaml
   in file [backend/Regalloc.ml]. *)
 
-Parameter regalloc: RTL.function -> res LTL.function.
+Section WITHREGALLOC.
+
+Variable regalloc: RTL.function -> res LTL.function.
 
 (** Register allocation followed by validation. *)
 
@@ -1372,3 +1406,8 @@ Definition transf_fundef (fd: RTL.fundef) : res LTL.fundef :=
 Definition transf_program (p: RTL.program) : res LTL.program :=
   transform_partial_program transf_fundef p.
 
+End WITHREGALLOC.
+
+
+
+End WITHCONFIG2.

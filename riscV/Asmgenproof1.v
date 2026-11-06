@@ -19,6 +19,7 @@ Require Import Coqlib Errors Maps.
 Require Import AST Zbits Integers Floats Values Memory Globalenvs.
 Require Import Op Locations Mach Conventions.
 Require Import Asm Asmgen Asmgenproof0.
+Require Compopts.
 
 (** Decomposition of integer constants. *)
 
@@ -104,6 +105,8 @@ Ltac Simpl := repeat Simplif.
 (** * Correctness of RISC-V constructor functions *)
 
 Section CONSTRUCTORS.
+
+Context {target: Compopts.target_config}.
 
 Variable ge: genv.
 Variable fn: function.

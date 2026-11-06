@@ -22,6 +22,10 @@ Require Import Op.
 Require Import ValueDomain.
 Require Import RTL.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 (** Value analysis for PowerPC operators *)
 
 Definition eval_static_condition (cond: condition) (vl: list aval): abool :=
@@ -213,3 +217,5 @@ Proof.
 Qed.
 
 End SOUNDNESS.
+
+End WITHCONFIG.

@@ -18,8 +18,13 @@ Require Import AST Linking.
 Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Op Locations Linear.
 Require Import CleanupLabels.
+Require Compopts.
+
 
 Module LabelsetFacts := FSetFacts.Facts(Labelset).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 Definition match_prog (p tp: Linear.program) :=
   match_program (fun ctx f tf => tf = transf_fundef f) eq p tp.
@@ -356,3 +361,5 @@ Qed.
 
 End CLEANUP.
 
+
+End WITHCONFIG.

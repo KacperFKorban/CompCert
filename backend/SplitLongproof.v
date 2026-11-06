@@ -17,6 +17,9 @@ Require Import Coqlib Maps.
 Require Import AST Errors Integers Floats.
 Require Import Values Memory Globalenvs Builtins Events Cminor Op CminorSel.
 Require Import SelectOp SelectOpproof SplitLong.
+Require Compopts.
+
+
 
 Local Open Scope cminorsel_scope.
 Local Open Scope string_scope.
@@ -46,6 +49,8 @@ Definition helper_functions_declared {F V: Type} (p: AST.program (AST.fundef F) 
 (** * Correctness of the instruction selection functions for 64-bit operators *)
 
 Section CMCONSTR.
+
+Context {opts: Compopts.config}.
 
 Variable prog: program.
 Variable hf: helper_functions.
@@ -1161,4 +1166,3 @@ Proof.
 Qed.
 
 End CMCONSTR.
-

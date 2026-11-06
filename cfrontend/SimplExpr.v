@@ -63,7 +63,10 @@ Notation "'do' ( X , Y ) <- A ; B" := (bind2 A (fun X Y => B))
    (at level 200, X name, Y name, A at level 100, B at level 200)
    : gensym_monad_scope.
 
-Parameter first_unused_ident: unit -> ident.
+Section WITHIDENTGENERATOR.
+
+(** Initial identifier supplied by the caller to seed temporary generation. *)
+Variable first_unused_ident: unit -> ident.
 
 Definition initial_generator (x: unit) : generator :=
   mkgenerator (first_unused_ident x) nil.
@@ -641,3 +644,5 @@ Definition transl_program (p: Csyntax.program) : res program :=
         prog_types := prog_types p;
         prog_comp_env := prog_comp_env p;
         prog_comp_env_eq := prog_comp_env_eq p |}.
+
+End WITHIDENTGENERATOR.

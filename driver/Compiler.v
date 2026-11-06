@@ -73,12 +73,25 @@ Require Asmgenproof.
 (** Command-line flags. *)
 Require Import Compopts.
 
-(** Pretty-printers (defined in Caml). *)
-Parameter print_Clight: Clight.program -> unit.
-Parameter print_Cminor: Cminor.program -> unit.
-Parameter print_RTL: Z -> RTL.program -> unit.
-Parameter print_LTL: LTL.program -> unit.
-Parameter print_Mach: Mach.program -> unit.
+(** Executable services supplied by the caller, together with runtime options.
+    Candidate generators are checked by their passes; the other hooks only
+    choose among transformations whose correctness is proved in Coq. *)
+Record config : Type := mkconfig {
+  options: Compopts.config;
+  compile_switch: Z -> nat -> Switch.table -> Switch.comptree;
+  regalloc: RTL.function -> res LTL.function;
+  enumerate_aux: LTL.function -> Maps.PMap.t bool -> list LTL.node;
+  if_conversion_heuristic:
+    AST.ident -> Cminor.expr -> Cminor.expr -> Cminor.expr -> AST.typ -> CminorSel.stmt -> bool;
+  more_likely: CminorSel.condexpr -> CminorSel.stmt -> CminorSel.stmt -> bool;
+  inlining_heuristic: RTL.program -> AST.ident -> RTL.function -> bool;
+  first_unused_ident: unit -> AST.ident;
+  print_Clight: Clight.program -> unit;
+  print_Cminor: Cminor.program -> unit;
+  print_RTL: Z -> RTL.program -> unit;
+  print_LTL: LTL.program -> unit;
+  print_Mach: Mach.program -> unit
+}.
 
 Local Open Scope string_scope.
 
@@ -117,45 +130,51 @@ Definition partial_if {A: Type}
   RTL program.  The three translations produce Asm programs ready for
   pretty-printing and assembling. *)
 
+Section WITHCONFIG.
+
+Variable cfg: config.
+Let opts: Compopts.config := options cfg.
+Local Existing Instance opts.
+
 Definition transf_rtl_program (f: RTL.program) : res Asm.program :=
    OK f
-   @@ print (print_RTL 0)
+   @@ print (print_RTL cfg 0)
    @@ total_if Compopts.optim_tailcalls (time "Tail calls" Tailcall.transf_program)
-   @@ print (print_RTL 1)
-  @@@ time "Inlining" Inlining.transf_program
-   @@ print (print_RTL 2)
+   @@ print (print_RTL cfg 1)
+  @@@ time "Inlining" (Inlining.transf_program (inlining_heuristic cfg))
+   @@ print (print_RTL cfg 2)
    @@ time "Renumbering" Renumber.transf_program
-   @@ print (print_RTL 3)
+   @@ print (print_RTL cfg 3)
    @@ total_if Compopts.optim_constprop (time "Constant propagation" Constprop.transf_program)
-   @@ print (print_RTL 4)
+   @@ print (print_RTL cfg 4)
    @@ total_if Compopts.optim_constprop (time "Renumbering" Renumber.transf_program)
-   @@ print (print_RTL 5)
+   @@ print (print_RTL cfg 5)
   @@@ partial_if Compopts.optim_CSE (time "CSE" CSE.transf_program)
-   @@ print (print_RTL 6)
+   @@ print (print_RTL cfg 6)
   @@@ partial_if Compopts.optim_redundancy (time "Redundancy elimination" Deadcode.transf_program)
-   @@ print (print_RTL 7)
+   @@ print (print_RTL cfg 7)
   @@@ time "Unused globals" Unusedglob.transform_program
-   @@ print (print_RTL 8)
-  @@@ time "Register allocation" Allocation.transf_program
-   @@ print print_LTL
+   @@ print (print_RTL cfg 8)
+  @@@ time "Register allocation" (Allocation.transf_program (regalloc cfg))
+   @@ print (print_LTL cfg)
    @@ time "Branch tunneling" Tunneling.tunnel_program
-  @@@ time "CFG linearization" Linearize.transf_program
+  @@@ time "CFG linearization" (Linearize.transf_program (enumerate_aux cfg))
    @@ time "Label cleanup" CleanupLabels.transf_program
   @@@ partial_if Compopts.debug (time "Debugging info for local variables" Debugvar.transf_program)
   @@@ time "Mach generation" Stacking.transf_program
-   @@ print print_Mach
+   @@ print (print_Mach cfg)
   @@@ time "Asm generation" Asmgen.transf_program.
 
 Definition transf_cminor_program (p: Cminor.program) : res Asm.program :=
    OK p
-   @@ print print_Cminor
-  @@@ time "Instruction selection" Selection.sel_program
-  @@@ time "RTL generation" RTLgen.transl_program
+   @@ print (print_Cminor cfg)
+  @@@ time "Instruction selection" (Selection.sel_program (compile_switch cfg) (if_conversion_heuristic cfg))
+  @@@ time "RTL generation" (RTLgen.transl_program (more_likely cfg))
   @@@ transf_rtl_program.
 
 Definition transf_clight_program (p: Clight.program) : res Asm.program :=
   OK p
-   @@ print print_Clight
+   @@ print (print_Clight cfg)
   @@@ time "Simplification of locals" SimplLocals.transf_program
   @@@ time "C#minor generation" Cshmgen.transl_program
   @@@ time "Cminor generation" Cminorgen.transl_program
@@ -163,7 +182,7 @@ Definition transf_clight_program (p: Clight.program) : res Asm.program :=
 
 Definition transf_c_program (p: Csyntax.program) : res Asm.program :=
   OK p
-  @@@ time "Clight generation" SimplExpr.transl_program
+  @@@ time "Clight generation" (SimplExpr.transl_program (first_unused_ident cfg))
   @@@ transf_clight_program.
 
 (** Force [Initializers] and [Cexec] to be extracted as well. *)
@@ -233,19 +252,19 @@ Definition CompCert's_passes :=
   ::: mkpass SimplLocalsproof.match_prog
   ::: mkpass Cshmgenproof.match_prog
   ::: mkpass Cminorgenproof.match_prog
-  ::: mkpass Selectionproof.match_prog
-  ::: mkpass RTLgenproof.match_prog
+  ::: mkpass (Selectionproof.match_prog (compile_switch cfg) (if_conversion_heuristic cfg))
+  ::: mkpass (RTLgenproof.match_prog (more_likely cfg))
   ::: mkpass (match_if Compopts.optim_tailcalls Tailcallproof.match_prog)
-  ::: mkpass Inliningproof.match_prog
+  ::: mkpass (Inliningproof.match_prog (inlining_heuristic cfg))
   ::: mkpass Renumberproof.match_prog
   ::: mkpass (match_if Compopts.optim_constprop Constpropproof.match_prog)
   ::: mkpass (match_if Compopts.optim_constprop Renumberproof.match_prog)
   ::: mkpass (match_if Compopts.optim_CSE CSEproof.match_prog)
   ::: mkpass (match_if Compopts.optim_redundancy Deadcodeproof.match_prog)
   ::: mkpass Unusedglobproof.match_prog
-  ::: mkpass Allocproof.match_prog
+  ::: mkpass (Allocproof.match_prog (regalloc cfg))
   ::: mkpass Tunnelingproof.match_prog
-  ::: mkpass Linearizeproof.match_prog
+  ::: mkpass (Linearizeproof.match_prog (enumerate_aux cfg))
   ::: mkpass CleanupLabelsproof.match_prog
   ::: mkpass (match_if Compopts.debug Debugvarproof.match_prog)
   ::: mkpass Stackingproof.match_prog
@@ -269,31 +288,31 @@ Theorem transf_c_program_match:
 Proof.
   intros p tp T.
   unfold transf_c_program, time in T. simpl in T.
-  destruct (SimplExpr.transl_program p) as [p1|e] eqn:P1; simpl in T; try discriminate.
+  destruct (SimplExpr.transl_program (first_unused_ident cfg) p) as [p1|e] eqn:P1; simpl in T; try discriminate.
   unfold transf_clight_program, time in T. rewrite ! compose_print_identity in T. simpl in T.
   destruct (SimplLocals.transf_program p1) as [p2|e] eqn:P2; simpl in T; try discriminate.
   destruct (Cshmgen.transl_program p2) as [p3|e] eqn:P3; simpl in T; try discriminate.
   destruct (Cminorgen.transl_program p3) as [p4|e] eqn:P4; simpl in T; try discriminate.
   unfold transf_cminor_program, time in T. rewrite ! compose_print_identity in T. simpl in T.
-  destruct (Selection.sel_program p4) as [p5|e] eqn:P5; simpl in T; try discriminate.
-  destruct (RTLgen.transl_program p5) as [p6|e] eqn:P6; simpl in T; try discriminate.
+  destruct (Selection.sel_program (compile_switch cfg) (if_conversion_heuristic cfg) p4) as [p5|e] eqn:P5; simpl in T; try discriminate.
+  destruct (RTLgen.transl_program (more_likely cfg) p5) as [p6|e] eqn:P6; simpl in T; try discriminate.
   unfold transf_rtl_program, time in T. rewrite ! compose_print_identity in T. simpl in T.
   set (p7 := total_if optim_tailcalls Tailcall.transf_program p6) in *.
-  destruct (Inlining.transf_program p7) as [p8|e] eqn:P8; simpl in T; try discriminate.
+  destruct (Inlining.transf_program (inlining_heuristic cfg) p7) as [p8|e] eqn:P8; simpl in T; try discriminate.
   set (p9 := Renumber.transf_program p8) in *.
   set (p10 := total_if optim_constprop Constprop.transf_program p9) in *.
   set (p11 := total_if optim_constprop Renumber.transf_program p10) in *.
   destruct (partial_if optim_CSE CSE.transf_program p11) as [p12|e] eqn:P12; simpl in T; try discriminate.
   destruct (partial_if optim_redundancy Deadcode.transf_program p12) as [p13|e] eqn:P13; simpl in T; try discriminate.
   destruct (Unusedglob.transform_program p13) as [p14|e] eqn:P14; simpl in T; try discriminate.
-  destruct (Allocation.transf_program p14) as [p15|e] eqn:P15; simpl in T; try discriminate.
+  destruct (Allocation.transf_program (regalloc cfg) p14) as [p15|e] eqn:P15; simpl in T; try discriminate.
   set (p16 := Tunneling.tunnel_program p15) in *.
-  destruct (Linearize.transf_program p16) as [p17|e] eqn:P17; simpl in T; try discriminate.
+  destruct (Linearize.transf_program (enumerate_aux cfg) p16) as [p17|e] eqn:P17; simpl in T; try discriminate.
   set (p18 := CleanupLabels.transf_program p17) in *.
   destruct (partial_if debug Debugvar.transf_program p18) as [p19|e] eqn:P19; simpl in T; try discriminate.
   destruct (Stacking.transf_program p19) as [p20|e] eqn:P20; simpl in T; try discriminate.
   unfold match_prog; simpl.
-  exists p1; split. apply SimplExprproof.transf_program_match; auto.
+  exists p1; split. apply (SimplExprproof.transf_program_match (first_unused_ident cfg)); auto.
   exists p2; split. apply SimplLocalsproof.match_transf_program; auto.
   exists p3; split. apply Cshmgenproof.transf_program_match; auto.
   exists p4; split. apply Cminorgenproof.transf_program_match; auto.
@@ -479,3 +498,5 @@ Proof.
   destruct H2 as (asm_program & P & Q).
   exists asm_program; split; auto. apply c_semantic_preservation; auto.
 Qed.
+
+End WITHCONFIG.

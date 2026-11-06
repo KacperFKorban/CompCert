@@ -138,9 +138,9 @@ Fixpoint iterate (niter: nat) (a: A) {struct niter} : option B :=
   However, we want to use very large values of [niter].  As Peano integers,
   these values would be much too large to fit in memory.  Therefore,
   we must express iteration counts as a binary integer (type [positive]).
-  However, Peano induction over type [positive] is not structural recursion,
-  so we cannot define [iterate] as a Coq fixpoint and must use
-  Noetherian recursion instead. *)
+  Peano induction over type [positive] is not structural recursion.
+  The reference implementation [iter] therefore uses Noetherian recursion;
+  the executable implementation below instead splits binary fuel structurally. *)
 
 Fixpoint iter (x: positive) (s: A) (acc: Acc Plt x) : option B :=
   match peq x xH with
@@ -152,10 +152,116 @@ Fixpoint iter (x: positive) (s: A) (acc: Acc Plt x) : option B :=
       end
   end.
 
-(** The [iterate] function is defined as [iter] up to
-    [num_iterations] through the loop. *)
+(** Run exactly the supplied number of steps unless a result is reached.
+    [inr s] records the state after exhausting the fuel.  Splitting binary
+    fuel avoids evaluating an accessibility proof for the large bound. *)
+Fixpoint iter_binary (n: positive) (s: A) : B + A :=
+  match n with
+  | xH => step s
+  | xO n' =>
+      match iter_binary n' s with
+      | inl b => inl b
+      | inr s' => iter_binary n' s'
+      end
+  | xI n' =>
+      match iter_binary n' s with
+      | inl b => inl b
+      | inr s' =>
+          match iter_binary n' s' with
+          | inl b => inl b
+          | inr s'' => step s''
+          end
+      end
+  end.
 
-Definition iterate (s: A) : option B := iter num_iterations s (Plt_wf num_iterations).
+(** A finite-step specification used only to prove the binary runner exact. *)
+Local Fixpoint run_steps (n: nat) (s: A) : B + A :=
+  match n with
+  | O => inr s
+  | S n' =>
+      match step s with
+      | inl b => inl b
+      | inr s' => run_steps n' s'
+      end
+  end.
+
+Local Lemma run_steps_add:
+  forall n m s,
+  run_steps (n + m) s =
+  match run_steps n s with
+  | inl b => inl b
+  | inr s' => run_steps m s'
+  end.
+Proof.
+  induction n; simpl; intros. auto.
+  destruct (step s); auto.
+Qed.
+
+Local Lemma iter_binary_spec:
+  forall n s, iter_binary n s = run_steps (Pos.to_nat n) s.
+Proof.
+  induction n; intros s; cbn [iter_binary].
+- rewrite Pos2Nat.inj_xI.
+  replace (S (2 * Pos.to_nat n)) with ((Pos.to_nat n + Pos.to_nat n) + 1)%nat by lia.
+  rewrite ! run_steps_add, ! IHn.
+  destruct (run_steps (Pos.to_nat n) s) as [b | s']; simpl; auto.
+  rewrite IHn. destruct (run_steps (Pos.to_nat n) s') as [b | s'']; auto.
+  destruct (step s''); reflexivity.
+- rewrite Pos2Nat.inj_xO.
+  replace (2 * Pos.to_nat n)%nat with (Pos.to_nat n + Pos.to_nat n)%nat by lia.
+  rewrite run_steps_add, IHn.
+  destruct (run_steps (Pos.to_nat n) s); auto.
+- rewrite Pos2Nat.inj_1. cbn [run_steps]. destruct (step s); reflexivity.
+Qed.
+
+Local Lemma iter_spec:
+  forall x s acc,
+  iter x s acc =
+  match run_steps (Nat.pred (Pos.to_nat x)) s with
+  | inl b => Some b
+  | inr _ => None
+  end.
+Proof.
+  induction x using (well_founded_induction Plt_wf).
+  intros s acc. destruct acc; simpl. destruct (peq x 1) as [EQ | NE].
+- subst x; reflexivity.
+- assert (LT: (1 < x)%positive).
+  { eapply Pos.le_lt_trans. apply Pos.le_1_l. apply Ppred_Plt; auto. }
+  assert (PRED: Pos.to_nat (Pos.pred x) = Nat.pred (Pos.to_nat x)).
+  { apply Pos2Nat.inj_pred; auto. }
+  assert (FUEL: Nat.pred (Pos.to_nat x) = S (Nat.pred (Pos.to_nat (Pos.pred x)))).
+  { pose proof (Pos2Nat.is_pos (Pos.pred x)). rewrite <- PRED; lia. }
+  rewrite FUEL. cbn [run_steps]. destruct (step s).
+  + reflexivity.
+  + apply H. apply Ppred_Plt; auto.
+Qed.
+
+(** Preserve [iter]'s convention: a bound of [x] permits [x - 1] steps.
+    Exhausting the bound returns [None], just as in the reference definition. *)
+Definition iter_bounded (x: positive) (s: A) : option B :=
+  if peq x 1 then None else
+  match iter_binary (Pos.pred x) s with
+  | inl b => Some b
+  | inr _ => None
+  end.
+
+Lemma iter_bounded_correct:
+  forall x s acc, iter_bounded x s = iter x s acc.
+Proof.
+  intros. rewrite iter_spec. unfold iter_bounded.
+  destruct (peq x 1) as [EQ | NE].
+- subst x; reflexivity.
+- rewrite iter_binary_spec, Pos2Nat.inj_pred. reflexivity.
+  eapply Pos.le_lt_trans. apply Pos.le_1_l. apply Ppred_Plt; auto.
+Qed.
+
+(** Iterate with the original bound, without evaluating its well-foundedness
+    proof.  The result agrees exactly with the reference implementation. *)
+Definition iterate (s: A) : option B := iter_bounded num_iterations s.
+
+Lemma iterate_eq_iter:
+  forall s, iterate s = iter num_iterations s (Plt_wf num_iterations).
+Proof. intros; apply iter_bounded_correct. Qed.
 
 (** We now prove the invariance property [iterate_prop]. *)
 
@@ -177,12 +283,16 @@ Proof.
     + congruence.
     + eapply H; eauto using Ppred_Plt.
   }
-  intros a b. apply REC.
+  intros a b. rewrite iterate_eq_iter. apply REC.
 Qed.
 
 End ITERATION.
 
 End PrimIter.
+
+(** Keep proof simplification from unfolding the large fuel bound.
+    VM evaluation still executes the binary iterator. *)
+Global Opaque PrimIter.iterate.
 
 (** * General iteration *)
 

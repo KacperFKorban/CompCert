@@ -19,6 +19,7 @@
 
 From Coq Require Import List ZArith.
 From Flocq Require Import Binary Bits.
+Require Import Compopts.
 
 Definition ptr64 := true.
 
@@ -62,7 +63,7 @@ Definition float_of_single_preserves_sNaN := false.
 Definition float_conversion_default_nan := false.
 
 (** Which ABI to use. *)
-Parameter win64: bool.
+Definition win64 {target: Compopts.target_config}: bool := Compopts.win64.
 
 Global Opaque ptr64 big_endian splitlong
               default_nan_64 choose_nan_64

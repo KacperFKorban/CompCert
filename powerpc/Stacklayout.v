@@ -15,6 +15,11 @@
 Require Import Coqlib.
 Require Import Memory Separation.
 Require Import Bounds.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** In the PowerPC/EABI application binary interface,
   the general shape of activation records is as follows,
@@ -143,3 +148,5 @@ Proof.
     apply Z.divide_trans with 8. exists 2; auto. apply align_divides; lia.
     apply Z.divide_factor_l.
 Qed.
+
+End WITHCONFIG.

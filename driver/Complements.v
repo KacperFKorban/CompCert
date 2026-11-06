@@ -18,6 +18,12 @@ Require Import AST Linking Events Smallstep Behaviors.
 Require Import Csyntax Csem Cstrategy Asm.
 Require Import Compiler.
 
+Section WITHCONFIG.
+
+Variable cfg: Compiler.config.
+Let opts: Compopts.config := Compiler.options cfg.
+Local Existing Instance opts.
+
 (** * Preservation of whole-program behaviors *)
 
 (** From the simulation diagrams proved in file [Compiler]. it follows that
@@ -30,12 +36,12 @@ Require Import Compiler.
 
 Theorem transf_c_program_preservation:
   forall p tp beh,
-  transf_c_program p = OK tp ->
+  transf_c_program cfg p = OK tp ->
   program_behaves (Asm.semantics tp) beh ->
   exists beh', program_behaves (Csem.semantics p) beh' /\ behavior_improves beh' beh.
 Proof.
   intros. eapply backward_simulation_behavior_improves; eauto.
-  apply transf_c_program_correct; auto.
+  apply (transf_c_program_correct cfg); auto.
 Qed.
 
 (** As a corollary, if the source C code cannot go wrong, i.e. is free of
@@ -44,12 +50,12 @@ Qed.
 
 Theorem transf_c_program_is_refinement:
   forall p tp,
-  transf_c_program p = OK tp ->
+  transf_c_program cfg p = OK tp ->
   (forall beh, program_behaves (Csem.semantics p) beh -> not_wrong beh) ->
   (forall beh, program_behaves (Asm.semantics tp) beh -> program_behaves (Csem.semantics p) beh).
 Proof.
   intros. eapply backward_simulation_same_safe_behavior; eauto.
-  apply transf_c_program_correct; auto.
+  apply (transf_c_program_correct cfg); auto.
 Qed.
 
 (** If we consider the C evaluation strategy implemented by the compiler,
@@ -57,7 +63,7 @@ Qed.
 
 Theorem transf_cstrategy_program_preservation:
   forall p tp,
-  transf_c_program p = OK tp ->
+  transf_c_program cfg p = OK tp ->
   (forall beh, program_behaves (Cstrategy.semantics p) beh ->
      exists beh', program_behaves (Asm.semantics tp) beh' /\ behavior_improves beh beh')
 /\(forall beh, program_behaves (Asm.semantics tp) beh ->
@@ -72,18 +78,18 @@ Proof.
   assert (WBT: forall p, well_behaved_traces (Cstrategy.semantics p)).
     intros. eapply ssr_well_behaved. apply Cstrategy.semantics_strongly_receptive.
   intros.
-  assert (MATCH: match_prog p tp) by (apply transf_c_program_match; auto).
+  assert (MATCH: match_prog cfg p tp) by (apply transf_c_program_match; auto).
   intuition auto.
   eapply forward_simulation_behavior_improves; eauto.
-    apply (proj1 (cstrategy_semantic_preservation _ _ MATCH)).
+    apply (proj1 (cstrategy_semantic_preservation cfg _ _ MATCH)).
   exploit backward_simulation_behavior_improves.
-    apply (proj2 (cstrategy_semantic_preservation _ _ MATCH)).
+    apply (proj2 (cstrategy_semantic_preservation cfg _ _ MATCH)).
     eauto.
   intros [beh1 [A B]]. exists beh1; split; auto. rewrite atomic_behaviors; auto.
   eapply forward_simulation_same_safe_behavior; eauto.
-    apply (proj1 (cstrategy_semantic_preservation _ _ MATCH)).
+    apply (proj1 (cstrategy_semantic_preservation cfg _ _ MATCH)).
   exploit backward_simulation_same_safe_behavior.
-    apply (proj2 (cstrategy_semantic_preservation _ _ MATCH)).
+    apply (proj2 (cstrategy_semantic_preservation cfg _ _ MATCH)).
     intros. rewrite <- atomic_behaviors in H2; eauto. eauto.
     intros. rewrite atomic_behaviors; auto.
 Qed.
@@ -93,7 +99,7 @@ Qed.
 
 Theorem bigstep_cstrategy_preservation:
   forall p tp,
-  transf_c_program p = OK tp ->
+  transf_c_program cfg p = OK tp ->
   (forall t r,
      Cstrategy.bigstep_program_terminates p t r ->
      program_behaves (Asm.semantics tp) (Terminates t r))
@@ -158,7 +164,7 @@ Definition safety_enforcing_specification (spec: specification): Prop :=
 
 Theorem transf_c_program_preserves_spec:
   forall p tp spec,
-  transf_c_program p = OK tp ->
+  transf_c_program cfg p = OK tp ->
   safety_enforcing_specification spec ->
   c_program_satisfies_spec p spec ->
   asm_program_satisfies_spec tp spec.
@@ -187,7 +193,7 @@ Definition asm_program_has_initial_trace (p: Asm.program) (t: trace): Prop :=
 
 Theorem transf_c_program_preserves_initial_trace:
   forall p tp t,
-  transf_c_program p = OK tp ->
+  transf_c_program cfg p = OK tp ->
   c_program_has_initial_trace p t ->
   asm_program_has_initial_trace tp t.
 Proof.
@@ -214,7 +220,7 @@ Variable c_units: nlist Csyntax.program.
 (** The compiled code: a list of Asm compilation units, obtained by separate compilation *)
 Variable asm_units: nlist Asm.program.
 Hypothesis separate_compilation_succeeds: 
-  nlist_forall2 (fun cu tcu => transf_c_program cu = OK tcu) c_units asm_units.
+  nlist_forall2 (fun cu tcu => transf_c_program cfg cu = OK tcu) c_units asm_units.
 
 (** We assume that the source C compilation units can be linked together
     to obtain a monolithic C program [c_program]. *)
@@ -228,7 +234,7 @@ Proof.
   destruct (link_list asm_units) eqn:E. 
 - exists p; auto.
 - exfalso. 
-  exploit separate_transf_c_program_correct; eauto. intros (a & P & Q).
+  exploit (separate_transf_c_program_correct cfg); eauto. intros (a & P & Q).
   congruence.
 Qed.
 
@@ -246,7 +252,7 @@ Theorem separate_transf_c_program_preservation:
   program_behaves (Asm.semantics asm_program) beh ->
   exists beh', program_behaves (Csem.semantics c_program) beh' /\ behavior_improves beh' beh.
 Proof.
-  intros. exploit separate_transf_c_program_correct; eauto. intros (a & P & Q).
+  intros. exploit (separate_transf_c_program_correct cfg); eauto. intros (a & P & Q).
   assert (a = asm_program) by congruence. subst a. 
   eapply backward_simulation_behavior_improves; eauto.
 Qed.
@@ -302,3 +308,5 @@ Proof.
 Qed.
 
 End SEPARATE_COMPILATION.
+
+End WITHCONFIG.

@@ -71,6 +71,8 @@ Ltac TrivialExists :=
 
 Section CMCONSTR.
 
+Context {opts: Compopts.config}.
+
 Variable ge: genv.
 Variable sp: val.
 Variable e: env.

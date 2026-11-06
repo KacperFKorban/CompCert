@@ -17,6 +17,11 @@ Require Import Coqlib.
 Require Import AST Integers Floats.
 Require Import Op CminorSel.
 Require Import SelectOp.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Local Open Scope cminorsel_scope.
 Local Open Scope string_scope.
@@ -353,3 +358,5 @@ Definition select_long (cond: condition) (args: exprlist) (e1 e2: expr) :=
       end).
 
 End SELECT.
+
+End WITHCONFIG.

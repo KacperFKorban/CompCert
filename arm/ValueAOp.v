@@ -22,6 +22,10 @@ Require Import Op.
 Require Import ValueDomain.
 Require Import RTL.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 (** Value analysis for ARM operators *)
 
 Definition eval_static_shift (s: shift) (v: aval): aval :=
@@ -211,3 +215,5 @@ Qed.
 
 End SOUNDNESS.
 
+
+End WITHCONFIG.

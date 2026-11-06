@@ -106,6 +106,8 @@ Ltac Simpl := repeat Simplif.
 
 Section CONSTRUCTORS.
 
+Context {opts: Compopts.config}.
+
 Variable ge: genv.
 Variable fn: function.
 

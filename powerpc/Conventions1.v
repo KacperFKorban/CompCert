@@ -19,6 +19,11 @@ Require Import AST.
 Require Import Events.
 Require Import Locations.
 Require Archi.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** * Classification of machine registers *)
 
@@ -31,7 +36,7 @@ Require Archi.
   of callee- and caller-save registers.
 *)
 
-Definition is_callee_save (r: mreg): bool :=
+Definition is_callee_save {target': Compopts.target_config} (r: mreg): bool :=
   match r with
   | R3  | R4  | R5  | R6  | R7  | R8  | R9  | R10  | R11 | R12 => false
   | R14 | R15 | R16 | R17 | R18 | R19 | R20 | R21 | R22 | R23 | R24
@@ -74,17 +79,17 @@ Definition is_float_reg (r: mreg): bool :=
   | F24 | F25 | F26 | F27 | F28 | F29 | F30 | F31 => true
   end.
 
-Definition int_caller_save_regs :=
+Definition int_caller_save_regs {target': Compopts.target_config} :=
   R3 :: R4 :: R5 :: R6 :: R7 :: R8 :: R9 :: R10 :: R11 :: R12 :: nil.
 
-Definition float_caller_save_regs :=
+Definition float_caller_save_regs {target': Compopts.target_config} :=
   F0 :: F1 :: F2 :: F3 :: F4 :: F5 :: F6 :: F7 :: F8 :: F9 :: F10 :: F11 :: F12 :: F13 :: nil.
 
-Definition int_callee_save_regs :=
+Definition int_callee_save_regs {target': Compopts.target_config} :=
   R31 :: R30 :: R29 :: R28 :: R27 :: R26 :: R25 :: R24 :: R23 ::
   R22 :: R21 :: R20 :: R19 :: R18 :: R17 :: R16 :: R15 :: R14 :: nil.
 
-Definition float_callee_save_regs :=
+Definition float_callee_save_regs {target': Compopts.target_config} :=
   F31 :: F30 :: F29 :: F28 :: F27 :: F26 :: F25 :: F24 :: F23 ::
   F22 :: F21 :: F20 :: F19 :: F18 :: F17 :: F16 :: F15 :: F14 :: nil.
 
@@ -102,11 +107,11 @@ Record alloc_regs := mk_alloc_regs {
   remaining_float_regs: list mreg
 }.
 
-Definition allocatable_registers (_: unit) :=
-  {| preferred_int_regs := int_caller_save_regs;
-     remaining_int_regs := int_callee_save_regs;
-     preferred_float_regs := float_caller_save_regs;
-     remaining_float_regs := float_callee_save_regs |}.
+Definition allocatable_registers {opts: Compopts.config} (_: unit) :=
+  {| preferred_int_regs := (@int_caller_save_regs (@Compopts.target opts));
+     remaining_int_regs := (@int_callee_save_regs (@Compopts.target opts));
+     preferred_float_regs := (@float_caller_save_regs (@Compopts.target opts));
+     remaining_float_regs := (@float_callee_save_regs (@Compopts.target opts)) |}.
 
 (** * Function calling conventions *)
 
@@ -259,7 +264,7 @@ Fixpoint loc_arguments_rec
 (** [loc_arguments s] returns the list of locations where to store arguments
   when calling a function with signature [s].  *)
 
-Definition loc_arguments (s: signature) : list (rpair loc) :=
+Definition loc_arguments {target': Compopts.target_config} (s: signature) : list (rpair loc) :=
   loc_arguments_rec (proj_sig_args s) 0 0 0.
 
 (** Argument locations are either caller-save registers or [Outgoing]
@@ -356,7 +361,7 @@ Proof.
   unfold forall_rpair; destruct p; intuition auto.
 Qed.
 
-Global Hint Resolve loc_arguments_acceptable: locs.
+Local Hint Resolve loc_arguments_acceptable: locs.
 
 Lemma loc_arguments_main:
   loc_arguments signature_main = nil.
@@ -370,3 +375,7 @@ Qed.
 
 Definition return_value_needs_normalization (t: xtype) := false.
 Definition parameter_needs_normalization (t: xtype) := false.
+
+End WITHCONFIG.
+
+Global Hint Resolve loc_arguments_acceptable: locs.

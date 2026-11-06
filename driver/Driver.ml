@@ -36,6 +36,29 @@ let object_filename sourcename =
   else
     tmp_file ".o"
 
+(* Executable services used by the extracted compiler. *)
+let compiler_config = {
+  Compiler.options = Compoptsaux.options
+    (match Configuration.system with
+     | "macos" -> C2C.atom_is_external
+     | "cygwin" -> if Archi.ptr64 then C2C.atom_is_external else (fun _ -> false)
+     | _ -> C2C.atom_needs_GOT_access);
+  compile_switch = Switchaux.compile_switch;
+  regalloc = Regalloc.regalloc;
+  enumerate_aux = Linearizeaux.enumerate_aux;
+  if_conversion_heuristic = Selectionaux.if_conversion_heuristic;
+  more_likely = RTLgenaux.more_likely;
+  inlining_heuristic = (fun p ->
+    let io = Inliningaux.inlining_analysis p in
+    fun id f -> Inliningaux.should_inline io id f);
+  first_unused_ident = Camlcoq.first_unused_ident;
+  print_Clight = PrintClight.print_if;
+  print_Cminor = PrintCminor.print_if;
+  print_RTL = PrintRTL.print_if;
+  print_LTL = PrintLTL.print_if;
+  print_Mach = PrintMach.print_if;
+}
+
 (* From CompCert C AST to asm *)
 
 let compile_c_file sourcename ifile ofile =
@@ -57,7 +80,7 @@ let compile_c_file sourcename ifile ofile =
   (* Convert to Asm *)
   let asm =
     match Compiler.apply_partial
-               (Compiler.transf_c_program csyntax)
+               (Compiler.transf_c_program compiler_config csyntax)
                Asmexpand.expand_program with
     | Errors.OK asm ->
         asm

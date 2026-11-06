@@ -18,17 +18,4 @@
 
 Require Archi SelectOp.
 
-(* Archi *)
-
-Extract Constant Archi.win64 =>
-  "match Configuration.system with
-    | ""cygwin"" when ptr64 -> true
-    | _ -> false".
-
-(* SelectOp *)
-
-Extract Constant SelectOp.symbol_is_relocatable =>
-  "match Configuration.system with
-    | ""macos"" -> C2C.atom_is_external
-    | ""cygwin"" -> if Archi.ptr64 then C2C.atom_is_external else (fun _ -> false)
-    | _ -> C2C.atom_needs_GOT_access".
+(* Target values and symbol queries are supplied through Compopts.config. *)

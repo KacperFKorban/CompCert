@@ -17,6 +17,11 @@ Require Import Coqlib.
 Require Import AST.
 Require Import Locations.
 Require Export Conventions1.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** The processor-dependent and EABI-dependent definitions are in
     [arch/abi/Conventions1.v].  This file adds various processor-independent
@@ -221,3 +226,5 @@ Proof.
   intros. apply locmap_get_set_loc_result. 
   red in H; destruct l; auto.
 Qed.
+
+End WITHCONFIG.

@@ -274,7 +274,7 @@ let block_of_RTL_instr funsig tyenv = function
       end else
         [Xstore(chunk, addr, vregs tyenv args, vreg tyenv src); Xbranch s]
   | RTL.Icall(sg, ros, args, res, s) ->
-      let args' = loc_arguments sg
+      let args' = loc_arguments Compoptsaux.target sg
       and res' = [map_rpair (fun r -> R r) (loc_result sg)] in
       parmove_regs2locs tyenv args args'
        (Xcall(sg, sum_left_map (vreg tyenv) ros,
@@ -282,7 +282,7 @@ let block_of_RTL_instr funsig tyenv = function
          parmove_locs2regs tyenv res' [res]
            [Xbranch s])
   | RTL.Itailcall(sg, ros, args) ->
-      let args' = loc_arguments sg in
+      let args' = loc_arguments Compoptsaux.target sg in
       parmove_regs2locs tyenv args args'
         [Xtailcall(sg, sum_left_map (vreg tyenv) ros, vlocpairs args')]
   | RTL.Ibuiltin(ef, args, res, s) ->
@@ -320,7 +320,7 @@ let function_of_RTL_function f tyenv =
   let pc_entrypoint = next_pc f in
   let b_entrypoint =
     parmove_locs2regs tyenv
-              (loc_parameters f.RTL.fn_sig)
+              (loc_parameters Compoptsaux.target f.RTL.fn_sig)
               f.RTL.fn_params
               [Xbranch f.RTL.fn_entrypoint] in
   { fn_sig = f.RTL.fn_sig;
@@ -618,7 +618,7 @@ let add_interfs_caller_save g live =
        let tv = typeof v in
        List.iter
          (fun mr ->
-            if not (is_callee_save mr && subtype tv (callee_save_type mr))
+            if not (is_callee_save Compoptsaux.target mr && subtype tv (callee_save_type mr))
             then IRC.add_interf g (L (R mr)) v)
          all_mregs)
     live
@@ -689,7 +689,7 @@ let add_interfs_instr g instr live =
       | _ -> () end;
       add_interfs_caller_save g (vset_removelist res live)
   | Xtailcall(sg, Coq_inl v, args) ->
-      List.iter (fun r -> IRC.add_interf g (vmreg r) v) (int_callee_save_regs @ destroyed_at_indirect_call)
+      List.iter (fun r -> IRC.add_interf g (vmreg r) v) (int_callee_save_regs Compoptsaux.target @ destroyed_at_indirect_call)
   | Xtailcall(sg, Coq_inr id, args) ->
       ()
   | Xbuiltin(ef, args, res) ->
@@ -1195,7 +1195,7 @@ let regalloc f =
   init_trace();
   reset_temps();
   let f1 = Splitting.rename_function f in
-  match RTLtyping.type_function f1 with
+  match RTLtyping.type_function Compoptsaux.target f1 with
   | Errors.Error msg ->
       Errors.Error(Errors.MSG "RTL code after splitting is ill-typed:" :: msg)
   | Errors.OK tyenv ->

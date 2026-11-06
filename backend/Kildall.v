@@ -181,12 +181,17 @@ End REACHABLE.
 (** We now define a generic solver for forward dataflow inequations
   that works over any semi-lattice structure. *)
 
-Module Dataflow_Solver (LAT: SEMILATTICE) (NS: NODE_SET) <:
-                          DATAFLOW_SOLVER with Module L := LAT.
+(** The forward solver with a runtime join.  The lattice data and order
+    stay fixed; soundness requires upper-bound proofs for the supplied join. *)
+Module Dataflow_Solver_base (LAT: SEMILATTICE_BASE) (NS: NODE_SET).
 
 Module L := LAT.
 
 Section Kildall.
+
+Variable join: L.t -> L.t -> L.t.
+Hypothesis join_ge_left: forall x y, L.ge (join x y) x.
+Hypothesis join_ge_right: forall x y, L.ge (join x y) y.
 
 Context {A: Type}.
 Variable code: PTree.t A.
@@ -243,7 +248,7 @@ Definition propagate_succ (s: state) (out: L.t) (n: positive) :=
          worklist := NS.add n s.(worklist);
          visited := fun p => p = n \/ s.(visited) p |}
   | Some oldl =>
-      let newl := L.lub oldl out in
+      let newl := join oldl out in
       if L.beq oldl newl
       then s
       else {| aval := PTree.set n newl s.(aval);
@@ -280,7 +285,7 @@ Definition step (s: state) : PMap.t L.t + state :=
       end
   end.
 
-(** The whole fixpoint computation is the iteration of [step] from
+(** The whole fixpoint_with computation is the iteration of [step] from
   an initial state. *)
 
 Definition fixpoint_from (start: state) : option (PMap.t L.t) :=
@@ -297,7 +302,7 @@ Definition start_state (enode: positive) (eval: L.t) :=
      worklist := NS.add enode NS.empty;
      visited := fun n => n = enode |}.
 
-Definition fixpoint (enode: positive) (eval: L.t) :=
+Definition fixpoint_with (enode: positive) (eval: L.t) :=
   fixpoint_from (start_state enode eval).
 
 (** For backward analyses (viewed as forward analyses on the reversed CFG),
@@ -313,7 +318,7 @@ Definition start_state_nodeset (enodes: NS.t) :=
      worklist := enodes;
      visited := fun n => NS.In n enodes |}.
 
-Definition fixpoint_nodeset (enodes: NS.t) :=
+Definition fixpoint_nodeset_with (enodes: NS.t) :=
   fixpoint_from (start_state_nodeset enodes).
 
 Definition start_state_allnodes :=
@@ -321,7 +326,7 @@ Definition start_state_allnodes :=
      worklist := NS.all_nodes code;
      visited := fun n => exists instr, code!n = Some instr |}.
 
-Definition fixpoint_allnodes :=
+Definition fixpoint_allnodes_with :=
   fixpoint_from start_state_allnodes.
 
 (** ** Characterization of the propagation functions *)
@@ -365,10 +370,10 @@ Lemma propagate_succ_charact:
 Proof.
   unfold propagate_succ; intros; simpl.
   destruct st.(aval)!n as [v|] eqn:E;
-  [predSpec L.beq L.beq_correct v (L.lub v out) | idtac].
+  [predSpec L.beq L.beq_correct v (join v out) | idtac].
 - (* already there, unchanged *)
   repeat split; intros.
-  + rewrite E. constructor. eapply L.ge_trans. apply L.ge_refl. apply H; auto. apply L.ge_lub_right.
+  + rewrite E. constructor. eapply L.ge_trans. apply L.ge_refl. apply H; auto. apply join_ge_right.
   + apply optge_refl.
   + right; auto.
   + auto.
@@ -378,10 +383,10 @@ Proof.
   + congruence.
 - (* already there, updated *)
   simpl; repeat split; intros.
-  + rewrite PTree.gss. constructor. apply L.ge_lub_right.
+  + rewrite PTree.gss. constructor. apply join_ge_right.
   + rewrite PTree.gso by auto. auto.
   + rewrite PTree.gsspec. destruct (peq s n).
-    subst s. rewrite E. constructor. apply L.ge_lub_left.
+    subst s. rewrite E. constructor. apply join_ge_left.
     apply optge_refl.
   + rewrite NS.add_spec. auto.
   + rewrite NS.add_spec. auto.
@@ -466,7 +471,7 @@ Lemma fixpoint_from_charact:
   fixpoint_from start = Some res ->
   exists st, steps start st /\ NS.pick st.(worklist) = None /\ res = (L.bot, st.(aval)).
 Proof.
-  unfold fixpoint; intros.
+  unfold fixpoint_with; intros.
   eapply (PrimIter.iterate_prop _ _ step
               (fun st => steps start st)
               (fun res => exists st, steps start st /\ NS.pick (worklist st) = None /\ res = (L.bot, aval st))); eauto.
@@ -652,21 +657,21 @@ Proof.
   exploit P; eauto. intros OGE; inv OGE. eapply GOOD2; eauto.
 Qed.
 
-(** ** Correctness of the solution returned by [fixpoint]. *)
+(** ** Correctness of the solution returned by [fixpoint_with]. *)
 
 (** As a consequence of the [good_state] invariant, the result of
-  [fixpoint], if defined, is a solution of the dataflow inequations.
+  [fixpoint_with], if defined, is a solution of the dataflow inequations.
   This assumes that the transfer function maps [L.bot] to [L.bot]. *)
 
-Theorem fixpoint_solution:
+Theorem fixpoint_solution_with:
   forall ep ev res n instr s,
-  fixpoint ep ev = Some res ->
+  fixpoint_with ep ev = Some res ->
   code!n = Some instr ->
   In s (successors instr) ->
   (forall n, L.eq (transf n L.bot) L.bot) ->
   L.ge res!!s (transf n res!!n).
 Proof.
-  unfold fixpoint; intros.
+  unfold fixpoint_with; intros.
   exploit fixpoint_from_charact; eauto. intros (st & STEPS & PICK & RES).
   exploit steps_state_good; eauto. apply start_state_good. intros [GOOD1 GOOD2].
   rewrite RES; unfold PMap.get; simpl.
@@ -677,31 +682,31 @@ Proof.
 - apply L.ge_trans with L.bot. apply L.ge_bot. apply L.ge_refl. apply L.eq_sym. eauto.
 Qed.
 
-(** Moreover, the result of [fixpoint], if defined, satisfies the additional
+(** Moreover, the result of [fixpoint_with], if defined, satisfies the additional
   constraint given on the entry point. *)
 
-Theorem fixpoint_entry:
+Theorem fixpoint_entry_with:
   forall ep ev res,
-  fixpoint ep ev = Some res ->
+  fixpoint_with ep ev = Some res ->
   L.ge res!!ep ev.
 Proof.
-  unfold fixpoint; intros.
+  unfold fixpoint_with; intros.
   exploit fixpoint_from_charact; eauto. intros (st & STEPS & PICK & RES).
   exploit (steps_incr ep); eauto. simpl. rewrite PTree.gss. intros [P Q].
   rewrite RES; unfold PMap.get; simpl. inv P; auto.
 Qed.
 
-(** For [fixpoint_allnodes], we show that the result is a solution
+(** For [fixpoint_allnodes_with], we show that the result is a solution
   without assuming [transf n L.bot = L.bot]. *)
 
-Theorem fixpoint_allnodes_solution:
+Theorem fixpoint_allnodes_solution_with:
   forall res n instr s,
-  fixpoint_allnodes = Some res ->
+  fixpoint_allnodes_with = Some res ->
   code!n = Some instr ->
   In s (successors instr) ->
   L.ge res!!s (transf n res!!n).
 Proof.
-  unfold fixpoint_allnodes; intros.
+  unfold fixpoint_allnodes_with; intros.
   exploit fixpoint_from_charact; eauto. intros (st & STEPS & PICK & RES).
   exploit steps_state_good; eauto. apply start_state_allnodes_good. intros [GOOD1 GOOD2].
   exploit (steps_incr n); eauto. simpl. intros [U V].
@@ -711,19 +716,19 @@ Proof.
   inv OGE. assumption.
 Qed.
 
-(** For [fixpoint_nodeset], we show that the result is a solution
+(** For [fixpoint_nodeset_with], we show that the result is a solution
   at all program points that are reachable from the given entry points. *)
 
-Theorem fixpoint_nodeset_solution:
+Theorem fixpoint_nodeset_solution_with:
   forall enodes res e n instr s,
-  fixpoint_nodeset enodes = Some res ->
+  fixpoint_nodeset_with enodes = Some res ->
   NS.In e enodes ->
   reachable code successors e n ->
   code!n = Some instr ->
   In s (successors instr) ->
   L.ge res!!s (transf n res!!n).
 Proof.
-  unfold fixpoint_nodeset; intros.
+  unfold fixpoint_nodeset_with; intros.
   exploit fixpoint_from_charact; eauto. intros (st & STEPS & PICK & RES).
   exploit steps_state_good; eauto. apply start_state_nodeset_good. intros GOOD.
   exploit (steps_incr e); eauto. simpl. intros [U V].
@@ -738,15 +743,15 @@ Qed.
 
 (** ** Preservation of a property over solutions *)
 
-Theorem fixpoint_invariant:
+Theorem fixpoint_invariant_with:
   forall ep ev
     (P: L.t -> Prop)
     (P_bot: P L.bot)
-    (P_lub: forall x y, P x -> P y -> P (L.lub x y))
+    (P_lub: forall x y, P x -> P y -> P (join x y))
     (P_transf: forall pc instr x, code!pc = Some instr -> P x -> P (transf pc x))
     (P_entrypoint: P ev)
     res pc,
-  fixpoint ep ev = Some res ->
+  fixpoint_with ep ev = Some res ->
   P res!!pc.
 Proof.
   intros.
@@ -761,7 +766,7 @@ Proof.
   {
     unfold inv, propagate_succ. intros.
     destruct (aval st)!n as [oldl|] eqn:E.
-    destruct (L.beq oldl (L.lub oldl v)).
+    destruct (L.beq oldl (join oldl v)).
     auto.
     unfold abstr_value. simpl. rewrite PTree.gsspec. destruct (peq x n).
     apply P_lub; auto. replace oldl with (abstr_value n st). auto.
@@ -785,13 +790,35 @@ Proof.
     apply H2. apply IHsteps; auto. eapply P_transf; eauto. apply IHsteps; auto.
     apply IHsteps; auto.
   }
-  unfold fixpoint in H. exploit fixpoint_from_charact; eauto.
+  unfold fixpoint_with in H. exploit fixpoint_from_charact; eauto.
   intros (st & STEPS & PICK & RES).
   replace (res!!pc) with (abstr_value pc st). eapply H3; eauto.
   rewrite RES; auto.
 Qed.
 
 End Kildall.
+
+End Dataflow_Solver_base.
+
+(** The usual solver, with the join fixed by the lattice module. *)
+Module Dataflow_Solver (LAT: SEMILATTICE) (NS: NODE_SET) <:
+                      DATAFLOW_SOLVER with Module L := LAT.
+
+Module L := LAT.
+Module Base := Dataflow_Solver_base(LAT)(NS).
+
+Definition fixpoint {A: Type} := Base.fixpoint_with L.lub (A := A).
+Definition fixpoint_nodeset {A: Type} := Base.fixpoint_nodeset_with L.lub (A := A).
+Definition fixpoint_allnodes {A: Type} := Base.fixpoint_allnodes_with L.lub (A := A).
+Definition fixpoint_solution {A: Type} :=
+  Base.fixpoint_solution_with L.lub L.ge_lub_left L.ge_lub_right (A := A).
+Definition fixpoint_entry {A: Type} :=
+  Base.fixpoint_entry_with L.lub L.ge_lub_left L.ge_lub_right (A := A).
+Definition fixpoint_allnodes_solution {A: Type} :=
+  Base.fixpoint_allnodes_solution_with L.lub L.ge_lub_left L.ge_lub_right (A := A).
+Definition fixpoint_nodeset_solution {A: Type} :=
+  Base.fixpoint_nodeset_solution_with L.lub L.ge_lub_left L.ge_lub_right (A := A).
+Definition fixpoint_invariant {A: Type} := Base.fixpoint_invariant_with L.lub (A := A).
 
 End Dataflow_Solver.
 
@@ -933,9 +960,10 @@ End BACKWARD_DATAFLOW_SOLVER.
 
 (** We construct a generic backward dataflow solver, working over any
   semi-lattice structure, by applying the forward dataflow solver
-  with the predecessor relation instead of the successor relation. *)
+  with the predecessor relation instead of the successor relation.
+  The implementation remains transparent so it can be evaluated in Coq. *)
 
-Module Backward_Dataflow_Solver (LAT: SEMILATTICE) (NS: NODE_SET):
+Module Backward_Dataflow_Solver (LAT: SEMILATTICE) (NS: NODE_SET) <:
                    BACKWARD_DATAFLOW_SOLVER with Module L := LAT.
 
 Module L := LAT.
@@ -1073,6 +1101,9 @@ Qed.
 
 End Kildall.
 
+(** Keep ordinary proof reduction abstract; VM evaluation can execute these. *)
+Global Opaque fixpoint fixpoint_allnodes.
+
 End Backward_Dataflow_Solver.
 
 (** * Analysis on extended basic blocks *)
@@ -1136,7 +1167,7 @@ End BBLOCK_SOLVER.
 (** The implementation of the ``extended basic block'' solver is a
   functor parameterized by any ordered type with a top element. *)
 
-Module BBlock_solver(LAT: ORDERED_TYPE_WITH_TOP):
+Module BBlock_solver(LAT: ORDERED_TYPE_WITH_TOP) <:
                         BBLOCK_SOLVER with Module L := LAT.
 
 Module L := LAT.
@@ -1518,6 +1549,8 @@ Proof.
 Qed.
 
 End Solver.
+
+Global Opaque fixpoint.
 
 End BBlock_solver.
 

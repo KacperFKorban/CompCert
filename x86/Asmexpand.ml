@@ -276,7 +276,7 @@ let expand_builtin_va_start_32 r =
     invalid_arg "Fatal error: va_start used in non-vararg function";
   let ofs =
     Int32.(add (add !PrintAsmaux.current_function_stacksize 4l)
-               (mul 4l (Z.to_int32 (Conventions.size_arguments
+               (mul 4l (Z.to_int32 (Conventions.size_arguments Compoptsaux.target
                                       (get_current_function_sig ()))))) in
   emit (Pleal (RAX, linear_addr RSP (Z.of_uint32 ofs)));
   emit (Pmovl_mr (linear_addr r _0z, RAX))
@@ -481,7 +481,7 @@ let expand_builtin_inline name args res =
   (* Vararg stuff *)
   | "__builtin_va_start", [BA(IR a)], _ ->
      assert (a = RDX);
-     if Archi.win64 then expand_builtin_va_start_win64 a
+     if Archi.win64 Compoptsaux.target then expand_builtin_va_start_win64 a
      else if Archi.ptr64 then expand_builtin_va_start_elf64 a
      else expand_builtin_va_start_32 a
   (* Synchronization *)
@@ -529,7 +529,7 @@ let fixup_funcall_win64 sg =
 
 let fixup_funcall sg =
   if Archi.ptr64
-  then if Archi.win64
+  then if Archi.win64 Compoptsaux.target
        then fixup_funcall_win64 sg
        else fixup_funcall_elf64 sg
   else ()
@@ -539,7 +539,7 @@ let fixup_funcall sg =
 let expand_instruction instr =
   match instr with
   | Pallocframe (sz, ofs_ra, ofs_link) ->
-     if Archi.win64 then begin
+     if Archi.win64 Compoptsaux.target then begin
        let sz = sp_adjustment_win64 sz in
        if is_current_function_variadic() then
          (* Save parameters passed in registers in reserved stack area *)
@@ -588,7 +588,7 @@ let expand_instruction instr =
        PrintAsmaux.current_function_stacksize := Int32.of_int sz
      end
   | Pfreeframe(sz, ofs_ra, ofs_link) ->
-     if Archi.win64 then begin
+     if Archi.win64 Compoptsaux.target then begin
        let sz = sp_adjustment_win64 sz in
        emit (Paddq_ri (RSP, Z.of_uint sz))
      end else if Archi.ptr64 then begin

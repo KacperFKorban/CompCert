@@ -18,6 +18,10 @@ Require Import Values Memory Events Globalenvs Smallstep.
 Require Import Op Locations Mach Conventions Asm.
 Require Import Asmgen Asmgenproof0 Asmgenproof1.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 Local Transparent Archi.ptr64.
 
 Definition match_prog (p: Mach.program) (tp: Asm.program) :=
@@ -950,3 +954,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHCONFIG.

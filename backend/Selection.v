@@ -33,6 +33,12 @@ Require Machregs.
 Local Open Scope cminorsel_scope.
 Local Open Scope error_monad_scope.
 
+Require Import Compopts.
+
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 (** Conversion of conditions *)
 
 Function condexpr_of_expr (e: expr) : condexpr :=
@@ -64,6 +70,16 @@ Definition store (chunk: memory_chunk) (e1 e2: expr) :=
 (** Instruction selection for operator applications.  Most of the work
     is done by the processor-specific smart constructors defined
     in modules [SelectOp] and [SelectLong]. *)
+
+Section WITHCOMPILESWITCH.
+
+(** The external switch compiler proposes a decision tree; [sel_stmt]
+    validates it before accepting the translation. *)
+Variable compile_switch: Z -> nat -> table -> comptree.
+
+(** External heuristic for deciding when to use conditional moves. *)
+Variable if_conversion_heuristic:
+  ident -> Cminor.expr -> Cminor.expr -> Cminor.expr -> AST.typ -> CminorSel.stmt -> bool.
 
 Section SELECTION.
 
@@ -287,8 +303,6 @@ Definition sel_builtin (optid: option ident) (ef: external_function)
 
 (** Conversion of Cminor [switch] statements to decision trees. *)
 
-Parameter compile_switch: Z -> nat -> table -> comptree.
-
 Section SEL_SWITCH.
 
 Variable make_cmp_eq: expr -> Z -> expr.
@@ -366,8 +380,6 @@ Fixpoint classify_stmt (s: Cminor.stmt) : stmt_class :=
     Arguments are: the condition, the "then" and the "else" expressions,
     and the type at which selection is done. *)
 
-Parameter if_conversion_heuristic:
-  ident -> Cminor.expr -> Cminor.expr -> Cminor.expr -> AST.typ -> CminorSel.stmt -> bool.
 
 Definition if_conversion_base
       (ki: known_idents) (env: typenv)
@@ -551,3 +563,7 @@ Definition sel_program (p: Cminor.program) : res program :=
   do hf <- get_helpers dm;
   transform_partial_program (sel_fundef dm hf) p.
 
+End WITHCOMPILESWITCH.
+
+
+End WITHOPTIONS.

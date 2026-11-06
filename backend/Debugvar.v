@@ -17,6 +17,10 @@ Require Import Axioms Coqlib Maps Iteration Errors.
 Require Import Integers Floats AST.
 Require Import Machregs Locations Conventions Linear.
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 (** A debug info is a [builtin_arg loc] expression that safely evaluates
    in any context. *)
 
@@ -139,7 +143,7 @@ Proof.
   generalize Loc.eq ident_eq Int.eq_dec Int64.eq_dec Ptrofs.eq_dec Float.eq_dec Float32.eq_dec chunk_eq;
   decide equality.
 Defined.
-Global Opaque eq_arg.
+Local Opaque eq_arg.
 
 Definition eq_debuginfo (i1 i2: debuginfo) : {i1=i2} + {i1 <> i2}.
 Proof.
@@ -147,7 +151,7 @@ Proof.
   left. destruct i1, i2; simpl in *. subst x0. f_equal. apply proof_irr.
   right. congruence.
 Defined.
-Global Opaque eq_debuginfo.
+Local Opaque eq_debuginfo.
 
 Fixpoint join (s1: avail) (s2: avail) {struct s1} : avail :=
   match s1 with
@@ -170,7 +174,7 @@ Definition eq_state (s1 s2: avail) : {s1=s2} + {s1<>s2}.
 Proof.
   apply list_eq_dec. decide equality. apply eq_debuginfo. apply ident_eq.
 Defined.
-Global Opaque eq_state.
+Local Opaque eq_state.
 
 Definition top : avail := nil.
 
@@ -367,3 +371,9 @@ Definition transf_fundef (fd: fundef) : res fundef :=
 Definition transf_program (p: program) : res program :=
   transform_partial_program transf_fundef p.
 
+
+End WITHOPTIONS.
+
+Global Opaque eq_arg.
+Global Opaque eq_debuginfo.
+Global Opaque eq_state.

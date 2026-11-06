@@ -23,10 +23,22 @@ Require Import SelectOpproof SelectDivproof SplitLongproof SelectLongproof.
 Local Open Scope cminorsel_scope.
 Local Open Scope error_monad_scope.
 
+Require Import Compopts.
+
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
+Section WITHCOMPILESWITCH.
+
+Variable compile_switch: Z -> nat -> table -> comptree.
+Variable if_conversion_heuristic:
+  ident -> Cminor.expr -> Cminor.expr -> Cminor.expr -> AST.typ -> CminorSel.stmt -> bool.
+
 (** * Relational specification of instruction selection *)
 
 Definition match_fundef (cunit: Cminor.program) (f: Cminor.fundef) (tf: CminorSel.fundef) : Prop :=
-  exists hf, helper_functions_declared cunit hf /\ sel_fundef (prog_defmap cunit) hf f = OK tf.
+  exists hf, helper_functions_declared cunit hf /\ sel_fundef compile_switch if_conversion_heuristic (prog_defmap cunit) hf f = OK tf.
 
 Definition match_prog (p: Cminor.program) (tp: CminorSel.program) :=
   match_program match_fundef eq p tp.
@@ -91,7 +103,7 @@ Proof.
 Qed.
 
 Theorem transf_program_match:
-  forall p tp, sel_program p = OK tp -> match_prog p tp.
+  forall p tp, sel_program compile_switch if_conversion_heuristic p = OK tp -> match_prog p tp.
 Proof.
   intros. monadInv H.
   eapply match_transform_partial_program_contextual. eexact EQ0.
@@ -162,7 +174,7 @@ Proof.
 Qed.
 
 Lemma stackspace_function_translated:
-  forall dm hf f tf, sel_function dm hf f = OK tf -> fn_stackspace tf = Cminor.fn_stackspace f.
+  forall dm hf f tf, sel_function compile_switch if_conversion_heuristic dm hf f = OK tf -> fn_stackspace tf = Cminor.fn_stackspace f.
 Proof.
   intros. monadInv H. auto.
 Qed.
@@ -971,7 +983,7 @@ Qed.
 
 Lemma if_conversion_base_correct:
   forall f env cond id ifso ifnot kont s e ty vb b sp m tf tk e' m',
-  if_conversion_base (known_id f) env cond id ifso ifnot kont = Some s ->
+  if_conversion_base if_conversion_heuristic (known_id f) env cond id ifso ifnot kont = Some s ->
   def_env f e -> wt_env env e ->
   env id = ty ->
   wt_expr env ifso ty ->
@@ -999,7 +1011,7 @@ Qed.
 
 Lemma if_conversion_correct:
   forall f env tyret cond ifso ifnot kont s vb b k f' k' sp e m e' m',
-  if_conversion (known_id f) env cond ifso ifnot kont = Some s ->
+  if_conversion if_conversion_heuristic (known_id f) env cond ifso ifnot kont = Some s ->
   def_env f e -> wt_env env e ->
   wt_stmt env tyret ifso ->
   wt_stmt env tyret ifnot ->
@@ -1048,7 +1060,7 @@ End EXPRESSIONS.
 
 Inductive match_cont: Cminor.program -> helper_functions -> known_idents -> typenv -> Cminor.cont -> CminorSel.cont -> Prop :=
   | match_cont_seq: forall cunit hf ki env s kont s' k k',
-      sel_stmt (prog_defmap cunit) ki env s kont = OK s' ->
+      sel_stmt compile_switch if_conversion_heuristic (prog_defmap cunit) ki env s kont = OK s' ->
       match_cont cunit hf ki env k k' ->
       match_cont cunit hf ki env (Cminor.Kseq s k) (Kseq s' k')
   | match_cont_block: forall cunit hf ki env k k',
@@ -1064,7 +1076,7 @@ with match_call_cont: Cminor.cont -> CminorSel.cont -> Prop :=
   | match_cont_call: forall cunit hf env id f sp e k f' e' k',
       linkorder cunit prog ->
       helper_functions_declared cunit hf ->
-      sel_function (prog_defmap cunit) hf f = OK f' ->
+      sel_function compile_switch if_conversion_heuristic (prog_defmap cunit) hf f = OK f' ->
       type_function f = OK env ->
       match_cont cunit hf (known_id f) env k k' ->
       env_lessdef e e' ->
@@ -1074,9 +1086,9 @@ Inductive match_states: Cminor.state -> CminorSel.state -> Prop :=
   | match_state: forall cunit hf f f' s kont k s' k' sp e m e' m' env
         (LINK: linkorder cunit prog)
         (HF: helper_functions_declared cunit hf)
-        (TF: sel_function (prog_defmap cunit) hf f = OK f')
+        (TF: sel_function compile_switch if_conversion_heuristic (prog_defmap cunit) hf f = OK f')
         (TYF: type_function f = OK env)
-        (TS: sel_stmt (prog_defmap cunit) (known_id f) env s kont = OK s')
+        (TS: sel_stmt compile_switch if_conversion_heuristic (prog_defmap cunit) (known_id f) env s kont = OK s')
         (MC: match_cont cunit hf (known_id f) env k k')
         (LD: env_lessdef e e')
         (ME: Mem.extends m m'),
@@ -1102,7 +1114,7 @@ Inductive match_states: Cminor.state -> CminorSel.state -> Prop :=
   | match_builtin_1: forall cunit hf ef args optid f sp e k m al f' e' k' m' env
         (LINK: linkorder cunit prog)
         (HF: helper_functions_declared cunit hf)
-        (TF: sel_function (prog_defmap cunit) hf f = OK f')
+        (TF: sel_function compile_switch if_conversion_heuristic (prog_defmap cunit) hf f = OK f')
         (TYF: type_function f = OK env)
         (MC: match_cont cunit hf (known_id f) env k k')
         (EA: Cminor.eval_exprlist ge sp e m al args)
@@ -1114,7 +1126,7 @@ Inductive match_states: Cminor.state -> CminorSel.state -> Prop :=
   | match_builtin_2: forall cunit hf v v' optid f sp e k m f' e' m' k' env
         (LINK: linkorder cunit prog)
         (HF: helper_functions_declared cunit hf)
-        (TF: sel_function (prog_defmap cunit) hf f = OK f')
+        (TF: sel_function compile_switch if_conversion_heuristic (prog_defmap cunit) hf f = OK f')
         (TYF: type_function f = OK env)
         (MC: match_cont cunit hf (known_id f) env k k')
         (LDV: Val.lessdef v v')
@@ -1127,7 +1139,7 @@ Inductive match_states: Cminor.state -> CminorSel.state -> Prop :=
 Remark match_states_skip: forall cunit hf f f' k k' sp e m e' m' env
         (LINK: linkorder cunit prog)
         (HF: helper_functions_declared cunit hf)
-        (TF: sel_function (prog_defmap cunit) hf f = OK f')
+        (TF: sel_function compile_switch if_conversion_heuristic (prog_defmap cunit) hf f = OK f')
         (TYF: type_function f = OK env)
         (MC: match_cont cunit hf (known_id f) env k k')
         (LD: env_lessdef e e')
@@ -1172,7 +1184,7 @@ Proof.
 Qed.
 
 Lemma if_conversion_base_nolabel: forall (hf: helper_functions) ki env a id a1 a2 kont s,
-  if_conversion_base ki env a id a1 a2 kont = Some s ->
+  if_conversion_base if_conversion_heuristic ki env a id a1 a2 kont = Some s ->
   nolabel' s.
 Proof.
   unfold if_conversion_base; intros.
@@ -1181,7 +1193,7 @@ Proof.
 Qed.
 
 Lemma if_conversion_nolabel: forall (hf: helper_functions) ki env a s1 s2 kont s,
-  if_conversion ki env a s1 s2 kont = Some s ->
+  if_conversion if_conversion_heuristic ki env a s1 s2 kont = Some s ->
   nolabel s1 /\ nolabel s2 /\ nolabel' s.
 Proof.
   unfold if_conversion; intros.
@@ -1207,10 +1219,10 @@ Qed.
 Remark find_label_commut:
   forall cunit hf ki env lbl s kont k s' k',
   match_cont cunit hf ki env k k' ->
-  sel_stmt (prog_defmap cunit) ki env s kont = OK s' ->
+  sel_stmt compile_switch if_conversion_heuristic (prog_defmap cunit) ki env s kont = OK s' ->
   match Cminor.find_label lbl s k, find_label lbl s' k' with
   | None, None => True
-  | Some(s1, k1), Some(s1', k1') => exists kont1, sel_stmt (prog_defmap cunit) ki env s1 kont1 = OK s1' /\ match_cont cunit hf ki env k1 k1'
+  | Some(s1, k1), Some(s1', k1') => exists kont1, sel_stmt compile_switch if_conversion_heuristic (prog_defmap cunit) ki env s1 kont1 = OK s1' /\ match_cont cunit hf ki env k1 k1'
   | _, _ => False
   end.
 Proof.
@@ -1404,7 +1416,7 @@ Proof.
 - (* Slabel *)
   left; econstructor; split. apply plus_one; constructor. econstructor; eauto.
 - (* Sgoto *)
-  assert (sel_stmt (prog_defmap cunit) (known_id f) env (Cminor.fn_body f) Sskip = OK (fn_body f')).
+  assert (sel_stmt compile_switch if_conversion_heuristic (prog_defmap cunit) (known_id f) env (Cminor.fn_body f) Sskip = OK (fn_body f')).
   { monadInv TF; simpl. congruence. }
   exploit (find_label_commut cunit hf (known_id f) env lbl (Cminor.fn_body f) Sskip (Cminor.call_cont k)).
     apply match_cont_other. eapply call_cont_commut; eauto. eauto.
@@ -1506,3 +1518,7 @@ Local Transparent Linker_fundef.
 - destruct e; inv H2. econstructor; eauto.
 - destruct (external_function_eq e e0); inv H2. econstructor; eauto.
 Qed.
+
+End WITHCOMPILESWITCH.
+
+End WITHOPTIONS.

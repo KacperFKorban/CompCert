@@ -41,6 +41,11 @@ Require Import Compopts.
 Require Import AST Integers Floats Builtins.
 Require Import Op CminorSel.
 Require Archi.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Local Open Scope cminorsel_scope.
 
@@ -51,7 +56,8 @@ Local Open Scope cminorsel_scope.
   Indirect access is needed for data symbols imported from shared libraries
   in macOS and Cygwin, and for PIC code in ELF. *)
 
-Parameter symbol_is_relocatable: ident -> bool.
+Definition symbol_is_relocatable (id: ident): bool :=
+  Compopts.symbol_is_relocatable id.
 
 Definition Olea_ptr (a: addressing) := if Archi.ptr64 then Oleal a else Olea a.
 
@@ -581,3 +587,5 @@ Definition platform_builtin (b: platform_builtin) (args: exprlist) : option expr
   | BI_fmin, e1 ::: e2 ::: Enil => Some (Eop Ominf (e1 ::: e2 ::: Enil))
   | _, _ => None
   end.
+
+End WITHCONFIG.

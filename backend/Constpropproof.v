@@ -20,6 +20,10 @@ Require Import Op Registers RTL.
 Require Import Liveness ValueDomain ValueAOp ValueAnalysis.
 Require Import ConstpropOp ConstpropOpproof Constprop.
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 Definition match_prog (prog tprog: program) :=
   match_program (fun cu f tf => tf = transf_fundef (romem_for cu) f) eq prog tprog.
 
@@ -623,3 +627,5 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHOPTIONS.

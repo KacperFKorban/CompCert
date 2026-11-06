@@ -19,6 +19,10 @@ Require Import Values Memory Builtins Globalenvs Events Smallstep.
 Require Import Registers Op RTL.
 Require Import ValueDomain ValueAnalysis NeedDomain NeedOp Deadcode.
 
+Section WITHOPTIONS.
+
+Context {opts: Compopts.config}.
+
 Definition match_prog (prog tprog: RTL.program) :=
   match_program (fun cu f tf => transf_fundef (prog_defmap cu) (romem_for cu) f = OK tf) eq prog tprog.
 
@@ -383,7 +387,7 @@ Proof.
   intros. destruct ros; simpl in *. eapply add_need_all_eagree; eauto. auto.
 Qed.
 
-Global Hint Resolve add_need_all_eagree add_need_all_lessdef
+Local Hint Resolve add_need_all_eagree add_need_all_lessdef
              add_need_eagree add_need_vagree
              add_needs_all_eagree add_needs_all_lessdef
              add_needs_eagree add_needs_vagree
@@ -1284,3 +1288,11 @@ Qed.
 End PRESERVATION.
 
 
+
+End WITHOPTIONS.
+
+Global Hint Resolve add_need_all_eagree add_need_all_lessdef
+             add_need_eagree add_need_vagree
+             add_needs_all_eagree add_needs_all_lessdef
+             add_needs_eagree add_needs_vagree
+             add_ros_need_eagree: na.

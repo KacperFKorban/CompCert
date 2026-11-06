@@ -125,7 +125,7 @@ let fixup_gen single double sg =
         end
     | _, _ -> ()
   in
-    List.iter2 fixup (proj_sig_args sg) (Conventions1.loc_arguments sg)
+    List.iter2 fixup (proj_sig_args sg) (Conventions1.loc_arguments Compoptsaux.target sg)
 
 let fixup_call sg =
   fixup_gen move_single_arg move_double_arg sg

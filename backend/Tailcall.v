@@ -13,6 +13,11 @@
 (** Recognition of tail calls. *)
 
 Require Import Coqlib Maps AST Registers Op RTL Conventions.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** An [Icall] instruction that stores its result in register [rreg]
   can be turned into a tail call if:
@@ -102,3 +107,5 @@ Definition transf_fundef (fd: fundef) : fundef :=
 
 Definition transf_program (p: program) : program :=
   transform_program transf_fundef p.
+
+End WITHCONFIG.

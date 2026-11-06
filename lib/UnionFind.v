@@ -134,7 +134,7 @@ Module Type UNIONFIND.
 
 End UNIONFIND.
 
-Module UF (M: MAP) : UNIONFIND with Definition elt := M.elt.
+Module UF (M: MAP) <: UNIONFIND with Definition elt := M.elt.
 
 Definition elt := M.elt.
 Definition elt_eq := M.elt_eq.
@@ -259,7 +259,7 @@ Lemma wf_empty:
 Proof.
   red. intros. apply Acc_intro. intros b RO. red in RO.
   rewrite M.gempty in RO. discriminate.
-Qed.
+Defined.
 
 Definition empty : t := mk (M.empty elt) wf_empty.
 
@@ -284,40 +284,56 @@ Variables a b: elt.
 Hypothesis a_canon: M.get a uf.(m) = None.
 Hypothesis not_same_class: repr uf b <> a.
 
+(** Select the kind of link by decidable endpoint equality.  The resulting
+    disjunction is consumed by the accessibility proof during VM execution. *)
 Lemma identify_order:
   forall x y,
   order (M.set a b uf.(m)) y x <->
   order uf.(m) y x \/ (x = a /\ y = b).
 Proof.
-  intros until y. unfold order. rewrite M.gsspec.
-  destruct (M.elt_eq x a). intuition congruence. intuition congruence.
-Qed.
+  intros x y; split.
+- intro EDGE. destruct (M.elt_eq x a) as [XA | XA].
+  + destruct (M.elt_eq y b) as [YB | YB].
+    * right; split; auto.
+    * exfalso. unfold order in EDGE. rewrite M.gsspec in EDGE.
+      destruct (M.elt_eq x a); congruence.
+  + left. unfold order in *. rewrite M.gsspec in EDGE.
+    destruct (M.elt_eq x a); congruence.
+- intros [EDGE | [XA YB]].
+  + unfold order in *. rewrite M.gsspec.
+    destruct (M.elt_eq x a) as [EQ | NE]; auto.
+    subst x. rewrite a_canon in EDGE; discriminate.
+  + subst x y. unfold order. rewrite M.gsspec.
+    destruct (M.elt_eq a a); congruence.
+Defined.
 
 Remark identify_Acc_b:
   forall x,
   Acc (order uf.(m)) x -> repr uf x <> a -> Acc (order (M.set a b uf.(m))) x.
 Proof.
   induction 1; intros. constructor; intros.
-  rewrite identify_order in H2. destruct H2 as [A | [A B]].
+  destruct (identify_order x y) as [FORWARD BACKWARD].
+  destruct (FORWARD H2) as [A | [A B]].
   apply H0; auto. rewrite <- (repr_some uf _ _ A). auto.
   subst. elim H1. apply repr_none. auto.
-Qed.
+Defined.
 
 Remark identify_Acc:
   forall x,
   Acc (order uf.(m)) x -> Acc (order (M.set a b uf.(m))) x.
 Proof.
   induction 1. constructor; intros.
-  rewrite identify_order in H1. destruct H1 as [A | [A B]].
+  destruct (identify_order x y) as [FORWARD BACKWARD].
+  destruct (FORWARD H1) as [A | [A B]].
   auto.
   subst. apply identify_Acc_b; auto. apply uf.(mwf).
-Qed.
+Defined.
 
 Lemma identify_wf:
   well_founded (order (M.set a b uf.(m))).
 Proof.
   red; intros. apply identify_Acc. apply uf.(mwf).
-Qed.
+Defined.
 
 Definition identify := mk (M.set a b uf.(m)) identify_wf.
 
@@ -584,16 +600,20 @@ Variable a b: elt.
 Hypothesis a_diff_b: a <> b.
 Hypothesis a_repr_b: repr uf a = b.
 
+(** Expose the old-link/new-link choice without reducing map lemmas. *)
 Lemma compress_order:
   forall x y,
   order (M.set a b uf.(m)) y x ->
   order uf.(m) y x \/ (x = a /\ y = b).
 Proof.
-  intros until y. unfold order. rewrite M.gsspec.
-  destruct (M.elt_eq x a).
-  intuition congruence.
-  auto.
-Qed.
+  intros x y EDGE. destruct (M.elt_eq x a) as [XA | XA].
+- destruct (M.elt_eq y b) as [YB | YB].
+  + right; split; auto.
+  + exfalso. unfold order in EDGE. rewrite M.gsspec in EDGE.
+    destruct (M.elt_eq x a); congruence.
+- left. unfold order in *. rewrite M.gsspec in EDGE.
+  destruct (M.elt_eq x a); congruence.
+Defined.
 
 Remark compress_Acc:
   forall x,
@@ -606,13 +626,13 @@ Proof.
   destruct (compress_order _ _ H2) as [A | [A B]].
   red in A. generalize (repr_res_none uf a). congruence.
   congruence.
-Qed.
+Defined.
 
 Lemma compress_wf:
   well_founded (order (M.set a b uf.(m))).
 Proof.
   red; intros. apply compress_Acc. apply uf.(mwf).
-Qed.
+Defined.
 
 Definition compress := mk (M.set a b uf.(m)) compress_wf.
 
@@ -710,6 +730,9 @@ Proof.
 Qed.
 
 End FIND.
+
+(** Preserve the abstract proof interface while allowing VM evaluation. *)
+Global Opaque repr empty find union merge pathlen.
 
 End UF.
 

@@ -16,6 +16,11 @@
 Require Import Coqlib.
 Require Import AST Integers.
 Require Import Op CSEdomain.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Definition valnum := positive.
 
@@ -170,3 +175,4 @@ Function combine_op (op: operation) (args: list valnum) : option(operation * lis
 End COMBINE.
 
 
+End WITHCONFIG.

@@ -20,9 +20,14 @@ Require Import Op.
 Require Import Machregs Locations.
 Require Import Linear.
 Require Import Conventions.
+Require Compopts.
+
 
 Module RegOrd := OrderedIndexed (IndexedMreg).
 Module RegSet := FSetAVL.Make (RegOrd).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 (** * Resource bounds for a function *)
 
@@ -473,3 +478,5 @@ Record frame_env : Type := mk_frame_env {
   fe_stack_data: Z;
   fe_used_callee_save: list mreg
 }.
+
+End WITHCONFIG.

@@ -16,6 +16,11 @@ Require Import Coqlib.
 Require Import Compopts.
 Require Import AST Integers Floats.
 Require Import Op CminorSel SelectOp SplitLong SelectLong.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Local Open Scope cminorsel_scope.
 
@@ -341,3 +346,4 @@ Nondetfunction divfs (e1: expr) (e2: expr) :=
   end.
 
 
+End WITHCONFIG.

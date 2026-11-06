@@ -539,7 +539,9 @@ Fixpoint transl_exitexpr (map: mapping) (a: exitexpr) (nexits: list node)
   no impact on program correctness.  We delegate the choice to an
   external heuristic (written in OCaml), declared below.  *)
 
-Parameter more_likely: condexpr -> stmt -> stmt -> bool.
+Section WITHBRANCHHEURISTIC.
+
+Variable more_likely: condexpr -> stmt -> stmt -> bool.
 
 (** Translation of statements.  [transl_stmt map s nd nexits nret rret]
   enriches the current CFG with the RTL instructions necessary to
@@ -695,3 +697,5 @@ Definition transl_fundef := transf_partial_fundef transl_function.
 
 Definition transl_program (p: CminorSel.program) : Errors.res RTL.program :=
   transform_partial_program transl_fundef p.
+
+End WITHBRANCHHEURISTIC.

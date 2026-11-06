@@ -17,6 +17,11 @@ Require Import Compopts.
 Require Import AST Integers Floats.
 Require Import Op CminorSel.
 Require Import SelectOp SplitLong.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Local Open Scope cminorsel_scope.
 Local Open Scope string_scope.
@@ -345,3 +350,5 @@ Definition singleoflong (e: expr) :=
   Eop Osingleoflong (e:::Enil).
 
 End SELECT.
+
+End WITHCONFIG.

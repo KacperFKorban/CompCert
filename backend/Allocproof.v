@@ -20,15 +20,23 @@ Require Import Values Memory Globalenvs Events Smallstep.
 Require Archi.
 Require Import Op Registers RTL Locations Conventions RTLtyping LTL.
 Require Import Allocation.
+Require Compopts.
 
-Definition match_prog (p: RTL.program) (tp: LTL.program) :=
-  match_program (fun _ f tf => transf_fundef f = OK tf) eq p tp.
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
+
+Definition match_prog (regalloc: RTL.function -> res LTL.function)
+                      (p: RTL.program) (tp: LTL.program) :=
+  match_program (fun _ f tf => transf_fundef regalloc f = OK tf) eq p tp.
 
 Lemma transf_program_match:
-  forall p tp, transf_program p = OK tp -> match_prog p tp.
+  forall regalloc p tp, transf_program regalloc p = OK tp -> match_prog regalloc p tp.
 Proof.
   intros. eapply match_transform_partial_program; eauto.
 Qed.
+
+End WITHCONFIG.
 
 (** * Soundness of structural checks *)
 
@@ -381,9 +389,13 @@ Qed.
 
 (** * Properties of equations *)
 
+
 Module ESF := FSetFacts.Facts(EqSet).
 Module ESP := FSetProperties.Properties(EqSet).
 Module ESD := FSetDecide.Decide(EqSet).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 Definition sel_val (k: equation_kind) (v: val) : val :=
   match k with
@@ -916,9 +928,15 @@ Proof.
   rewrite Regmap.gso. apply H0; auto. eapply reg_unconstrained_sound; eauto.
 Qed.
 
+
+End WITHCONFIG.
+
 Module ESF2 := FSetFacts.Facts(EqSet2).
 Module ESP2 := FSetProperties.Properties(EqSet2).
 Module ESD2 := FSetDecide.Decide(EqSet2).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 Lemma partial_fold_ind:
   forall (A: Type) (P: EqSet2.t -> A -> Prop) f init final s,
@@ -1701,7 +1719,7 @@ Lemma analyze_successors:
   an!!pc = OK e ->
   exists e', transfer f env bsh s an!!s = OK e' /\ EqSet.Subset e' e.
 Proof.
-  unfold analyze; intros. exploit DS.fixpoint_allnodes_solution; eauto.
+  unfold analyze; intros. exploit (DS.fixpoint_allnodes_solution (A := block_shape)); eauto.
   rewrite H2. unfold DS.L.ge. destruct (transfer f env bsh s an#s); intros.
   exists e0; auto.
   contradiction.
@@ -1737,9 +1755,13 @@ Inductive transf_function_spec (f: RTL.function) (tf: LTL.function) : Prop :=
       RTL.fn_sig f = LTL.fn_sig tf ->
       transf_function_spec f tf.
 
+Section WITHREGALLOC.
+
+Variable regalloc: RTL.function -> res LTL.function.
+
 Lemma transf_function_inv:
   forall f tf,
-  transf_function f = OK tf ->
+  transf_function regalloc f = OK tf ->
   transf_function_spec f tf.
 Proof.
   unfold transf_function; intros.
@@ -1783,7 +1805,7 @@ Section PRESERVATION.
 
 Variable prog: RTL.program.
 Variable tprog: LTL.program.
-Hypothesis TRANSF: match_prog prog tprog.
+Hypothesis TRANSF: match_prog regalloc prog tprog.
 
 Let ge := Genv.globalenv prog.
 Let tge := Genv.globalenv tprog.
@@ -1800,19 +1822,19 @@ Lemma functions_translated:
   forall (v: val) (f: RTL.fundef),
   Genv.find_funct ge v = Some f ->
   exists tf,
-  Genv.find_funct tge v = Some tf /\ transf_fundef f = OK tf.
+  Genv.find_funct tge v = Some tf /\ transf_fundef regalloc f = OK tf.
 Proof. exact (Genv.find_funct_transf_partial TRANSF). Qed.
 
 Lemma function_ptr_translated:
   forall (b: block) (f: RTL.fundef),
   Genv.find_funct_ptr ge b = Some f ->
   exists tf,
-  Genv.find_funct_ptr tge b = Some tf /\ transf_fundef f = OK tf.
+  Genv.find_funct_ptr tge b = Some tf /\ transf_fundef regalloc f = OK tf.
 Proof. exact (Genv.find_funct_ptr_transf_partial TRANSF). Qed.
 
 Lemma sig_function_translated:
   forall f tf,
-  transf_fundef f = OK tf ->
+  transf_fundef regalloc f = OK tf ->
   LTL.funsig tf = RTL.funsig f.
 Proof.
   intros; destruct f; monadInv H.
@@ -1826,7 +1848,7 @@ Lemma find_function_translated:
   add_equation_ros ros ros' e = Some e' ->
   satisf rs ls e' ->
   exists tfd,
-  LTL.find_function tge ros' ls = Some tfd /\ transf_fundef fd = OK tfd.
+  LTL.find_function tge ros' ls = Some tfd /\ transf_fundef regalloc fd = OK tfd.
 Proof.
   unfold RTL.find_function, LTL.find_function; intros.
   destruct ros as [r|id]; destruct ros' as [r'|id']; simpl in H0; MonadInv.
@@ -1896,7 +1918,7 @@ Inductive match_stackframes: list RTL.stackframe -> list LTL.stackframe -> signa
   | match_stackframes_cons:
       forall res f sp pc rs s tf bb ls ts sg an e env
         (STACKS: match_stackframes s ts (fn_sig tf))
-        (FUN: transf_function f = OK tf)
+        (FUN: transf_function regalloc f = OK tf)
         (ANL: analyze f env (pair_codes f tf) = Some an)
         (EQ: transfer f env (pair_codes f tf) pc an!!pc = OK e)
         (WTF: wt_function f env)
@@ -1919,7 +1941,7 @@ Inductive match_states: RTL.state -> LTL.state -> Prop :=
   | match_states_intro:
       forall s f sp pc rs m ts tf ls m' an e env
         (STACKS: match_stackframes s ts (fn_sig tf))
-        (FUN: transf_function f = OK tf)
+        (FUN: transf_function regalloc f = OK tf)
         (ANL: analyze f env (pair_codes f tf) = Some an)
         (EQ: transfer f env (pair_codes f tf) pc an!!pc = OK e)
         (SAT: satisf rs ls e)
@@ -1931,7 +1953,7 @@ Inductive match_states: RTL.state -> LTL.state -> Prop :=
   | match_states_call:
       forall s f args m ts tf ls m'
         (STACKS: match_stackframes s ts (funsig tf))
-        (FUN: transf_fundef f = OK tf)
+        (FUN: transf_fundef regalloc f = OK tf)
         (ARGS: Val.lessdef_list args (map (fun p => Locmap.getpair p ls) (loc_arguments (funsig tf))))
         (AG: agree_callee_save (parent_locset ts) ls)
         (MEM: Mem.extends m m')
@@ -2543,3 +2565,7 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+End WITHREGALLOC.
+
+End WITHCONFIG.

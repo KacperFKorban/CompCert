@@ -16,6 +16,11 @@ Require Import Coqlib Errors.
 Require Import Integers AST.
 Require Import Op Locations Linear Mach.
 Require Import Bounds Conventions Stacklayout Lineartyping.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** * Layout of activation records *)
 
@@ -218,3 +223,5 @@ Definition transf_fundef (f: Linear.fundef) : res Mach.fundef :=
 
 Definition transf_program (p: Linear.program) : res Mach.program :=
   transform_partial_program transf_fundef p.
+
+End WITHCONFIG.

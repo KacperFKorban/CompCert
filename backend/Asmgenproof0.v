@@ -28,6 +28,7 @@ Require Import Mach.
 Require Import Asm.
 Require Import Asmgen.
 Require Import Conventions.
+Require Compopts.
 
 (** * Processor registers and register states *)
 
@@ -352,7 +353,7 @@ Proof.
   intros. rewrite Pregmap.gso; auto.
 Qed.
 
-Lemma agree_undef_caller_save_regs:
+Lemma agree_undef_caller_save_regs {target: Compopts.target_config}:
   forall ms sp rs,
   agree ms sp rs ->
   agree (Mach.undef_caller_save_regs ms) sp (Asm.undef_caller_save_regs rs).
@@ -380,6 +381,10 @@ Qed.
 
 (** Connection between Mach and Asm calling conventions for external
     functions. *)
+
+Section EXTERNAL_ARGUMENTS.
+
+Context {target: Compopts.target_config}.
 
 Lemma extcall_arg_match:
   forall ms sp rs m m' l v,
@@ -433,6 +438,8 @@ Proof.
   unfold Mach.extcall_arguments, Asm.extcall_arguments; intros.
   eapply extcall_args_match; eauto.
 Qed.
+
+End EXTERNAL_ARGUMENTS.
 
 (** Translation of arguments and results to builtins. *)
 
@@ -832,6 +839,8 @@ Qed.
 (** * Execution of straight-line code *)
 
 Section STRAIGHTLINE.
+
+Context {target: Compopts.target_config}.
 
 Variable ge: genv.
 Variable fn: function.

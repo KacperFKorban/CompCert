@@ -1231,9 +1231,13 @@ Proof.
 - monadInv TR.
 Qed.
 
+Section WITHBRANCHHEURISTIC.
+
+Variable more_likely: CminorSel.condexpr -> CminorSel.stmt -> CminorSel.stmt -> bool.
+
 Lemma transl_stmt_charact:
   forall map stmt nd nexits ngoto nret rret s ns s' INCR
-    (TR: transl_stmt map stmt nd nexits ngoto nret rret s = OK ns s' INCR)
+    (TR: transl_stmt more_likely map stmt nd nexits ngoto nret rret s = OK ns s' INCR)
     (WF: map_valid map s)
     (OK: return_reg_ok s map rret),
   tr_stmt s'.(st_code) map stmt ns nd nexits ngoto nret rret.
@@ -1336,11 +1340,11 @@ Qed.
 
 Lemma transl_function_charact:
   forall f tf,
-  transl_function f = Errors.OK tf ->
+  transl_function more_likely f = Errors.OK tf ->
   tr_function f tf.
 Proof.
   intros until tf. unfold transl_function.
-  caseEq (transl_fun f init_state). congruence.
+  caseEq (transl_fun more_likely f init_state). congruence.
   intros [nentry rparams] sfinal INCR TR E. inv E.
   monadInv TR.
   exploit add_vars_valid. eexact EQ1. apply init_mapping_valid.
@@ -1353,3 +1357,5 @@ Proof.
   constructor.
   constructor; eauto with rtlg.
 Qed.
+
+End WITHBRANCHHEURISTIC.

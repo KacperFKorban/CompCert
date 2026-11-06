@@ -15,6 +15,11 @@
 Require Import Coqlib Errors.
 Require Import AST Integers Floats Memdata.
 Require Import Op Locations Mach Asm.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Local Open Scope string_scope.
 Local Open Scope error_monad_scope.
@@ -792,3 +797,5 @@ Definition transf_fundef (f: Mach.fundef) : res Asm.fundef :=
 Definition transf_program (p: Mach.program) : res Asm.program :=
   transform_partial_program transf_fundef p.
 
+
+End WITHCONFIG.

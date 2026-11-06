@@ -25,6 +25,11 @@ Require Import Locations.
 Require Import Conventions.
 Require Import LTL.
 Require Import Linear.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** The rules are presented as boolean-valued functions so that we
   get an executable type-checker for free. *)
@@ -459,3 +464,5 @@ Lemma wt_returnstate_agree:
 Proof.
   intros. inv H; auto.
 Qed.
+
+End WITHCONFIG.

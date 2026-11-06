@@ -262,7 +262,7 @@ let rec remove_reserved = function
 (* Initialize and return an empty graph *)
 
 let init costs =
-  let aregs = allocatable_registers () in
+  let aregs = allocatable_registers (Compoptsaux.options C2C.atom_needs_GOT_access) () in
   let int_preferred_regs = remove_reserved aregs.preferred_int_regs
   and float_preferred_regs = remove_reserved aregs.preferred_float_regs
   and int_remaining_regs = remove_reserved aregs.remaining_int_regs

@@ -26,6 +26,11 @@ Require Import Memory.
 Require Import Events.
 Require Import RTL.
 Require Import Conventions.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 (** * The type system *)
 
@@ -195,6 +200,9 @@ Definition wt_program (p: program): Prop :=
 (** Type inference reuses the generic solver for unification constraints
   defined in module [Unityping]. *)
 
+
+End WITHCONFIG.
+
 Module RTLtypes <: TYPE_ALGEBRA.
 
 Definition t := typ.
@@ -203,7 +211,11 @@ Definition default := Tint.
 
 End RTLtypes.
 
+
 Module S := UniSolver(RTLtypes).
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
 
 Section INFERENCE.
 
@@ -1002,3 +1014,4 @@ Qed.
 End SUBJECT_REDUCTION.
 
 
+End WITHCONFIG.

@@ -18,6 +18,7 @@ Require Import AST Integers Floats Values Memory Globalenvs.
 Require Import Op Locations Mach Asm Conventions.
 Require Import Asmgen.
 Require Import Asmgenproof0.
+Require Compopts.
 
 Local Transparent Archi.ptr64.
 
@@ -62,6 +63,8 @@ Ltac Simpl := repeat Simplif.
 (** * Correctness of ARM constructor functions *)
 
 Section CONSTRUCTORS.
+
+Context {target: Compopts.target_config}.
 
 Variable ge: genv.
 Variable fn: function.

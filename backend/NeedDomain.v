@@ -28,6 +28,11 @@ Require Import Registers.
 Require Import ValueDomain.
 Require Import Op.
 Require Import RTL.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 (** * Neededness for values *)
 
@@ -86,7 +91,7 @@ Proof.
 Qed.
 
 Create HintDb na.
-Global Hint Resolve vagree_same vagree_lessdef lessdef_vagree: na.
+Local Hint Resolve vagree_same vagree_lessdef lessdef_vagree: na.
 
 Inductive vagree_list: list val -> list val -> list nval -> Prop :=
   | vagree_list_nil: forall nvl,
@@ -112,7 +117,7 @@ Proof.
   destruct nvl; constructor; auto with na.
 Qed.
 
-Global Hint Resolve lessdef_vagree_list vagree_lessdef_list: na.
+Local Hint Resolve lessdef_vagree_list vagree_lessdef_list: na.
 
 (** ** Ordering and least upper bound between value needs *)
 
@@ -131,8 +136,8 @@ Proof.
   destruct x; constructor; auto.
 Qed.
 
-Global Hint Constructors nge: na.
-Global Hint Resolve nge_refl: na.
+Local Hint Constructors nge: na.
+Local Hint Resolve nge_refl: na.
 
 Lemma nge_trans: forall x y, nge x y -> forall z, nge y z -> nge x z.
 Proof.
@@ -1806,6 +1811,9 @@ Qed.
 
 (** * Neededness for register environments *)
 
+
+End WITHCONFIG.
+
 Module NVal <: SEMILATTICE.
 
   Definition t := nval.
@@ -1831,7 +1839,11 @@ Module NVal <: SEMILATTICE.
   Proof. exact nge_lub_r. Qed.
 End NVal.
 
+
 Module NE := LPMap1(NVal).
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
 
 Definition nenv := NE.t.
 
@@ -1846,7 +1858,7 @@ Proof.
   intros. apply H.
 Qed.
 
-Global Hint Resolve nreg_agree: na.
+Local Hint Resolve nreg_agree: na.
 
 Lemma eagree_ge:
   forall e1 e2 ne ne',
@@ -2199,6 +2211,9 @@ End LOCATIONS.
 
 (** * The lattice for dataflow analysis *)
 
+
+End WITHCONFIG.
+
 Module NA <: SEMILATTICE.
 
   Definition t := (nenv * nmem)%type.
@@ -2278,3 +2293,9 @@ Module NA <: SEMILATTICE.
 
 End NA.
 
+
+Global Hint Resolve vagree_same vagree_lessdef lessdef_vagree: na.
+Global Hint Resolve lessdef_vagree_list vagree_lessdef_list: na.
+Global Hint Constructors nge: na.
+Global Hint Resolve nge_refl: na.
+Global Hint Resolve nreg_agree: na.

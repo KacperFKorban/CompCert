@@ -18,8 +18,11 @@ Require Import AST.
 Require Import Integers.
 Require Import Op.
 Require Import CSEdomain.
+Require Compopts.
 
 Section COMBINE.
+
+Context {opts: Compopts.config}.
 
 Variable get: valnum -> option rhs.
 

@@ -26,12 +26,12 @@ Definition match_prog (p: Csyntax.program) (tp: Clight.program) :=
  /\ prog_types tp = prog_types p.
 
 Lemma transf_program_match:
-  forall p tp, transl_program p = OK tp -> match_prog p tp.
+  forall first_unused_ident p tp, transl_program first_unused_ident p = OK tp -> match_prog p tp.
 Proof.
   unfold transl_program; intros. monadInv H. split; auto.
   unfold program_of_program; simpl. destruct x; simpl.
   eapply match_transform_partial_program2; eauto.
-- intros. apply transl_fundef_spec; auto.
+- intros. apply (transl_fundef_spec first_unused_ident); auto.
 - intros. inv H. auto.
 Qed.
 

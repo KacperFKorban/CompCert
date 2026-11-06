@@ -16,6 +16,13 @@ Require Import Compopts AST Linking.
 Require Import Values Memory Globalenvs Builtins Events.
 Require Import Registers Op RTL.
 Require Import ValueDomain ValueAOp Liveness.
+Require Import Axioms.
+
+Ltac splitall := repeat (match goal with |- _ /\ _ => split end).
+
+Section WITHOPTIONS1.
+
+Context {opts: Compopts.config}.
 
 (** * The dataflow analysis *)
 
@@ -181,7 +188,13 @@ Definition transfer' (f: function) (lastuses: PTree.t (list reg)) (rm: romem)
 
 (** The forward dataflow analysis. *)
 
-Module DS := Dataflow_Solver(VA)(NodeSetForward).
+End WITHOPTIONS1.
+
+Module DS := Dataflow_Solver_base(VA)(NodeSetForward).
+
+Section WITHOPTIONS2.
+
+Context {opts: Compopts.config}.
 
 Definition mfunction_entry :=
   {| am_stack := ablock_init Pbot;
@@ -192,7 +205,7 @@ Definition mfunction_entry :=
 Definition analyze (rm: romem) (f: function): PMap.t VA.t :=
   let lu := Liveness.last_uses f in
   let entry := VA.State (einit_regs f.(fn_params) f.(fn_sig).(sig_args)) mfunction_entry in
-  match DS.fixpoint f.(fn_code) successors_instr (transfer' f lu rm)
+  match DS.fixpoint_with VA.lub f.(fn_code) successors_instr (transfer' f lu rm)
                     f.(fn_entrypoint) entry with
   | None => PMap.init (VA.State AE.top mtop)
   | Some res => res
@@ -270,9 +283,9 @@ Proof.
   unfold analyze.
   set (lu := Liveness.last_uses f).
   set (entry := VA.State (einit_regs f.(fn_params) f.(fn_sig).(sig_args)) mfunction_entry).
-  destruct (DS.fixpoint (fn_code f) successors_instr (transfer' f lu rm)
+  destruct (DS.fixpoint_with VA.lub (fn_code f) successors_instr (transfer' f lu rm)
                         (fn_entrypoint f) entry) as [res|] eqn:FIX.
-- assert (A: VA.ge res!!(fn_entrypoint f) entry) by (eapply DS.fixpoint_entry; eauto).
+- assert (A: VA.ge res!!(fn_entrypoint f) entry) by (eapply DS.fixpoint_entry_with; eauto using VA.ge_lub_left, VA.ge_lub_right).
   destruct (res!!(fn_entrypoint f)) as [ | ae am ]; simpl in A. contradiction.
   destruct A as [A1 A2].
   exists ae, am.
@@ -297,10 +310,10 @@ Proof.
   unfold analyze; intros.
   set (lu := Liveness.last_uses f) in *.
   set (entry := VA.State (einit_regs f.(fn_params) f.(fn_sig).(sig_args)) mfunction_entry) in *.
-  destruct (DS.fixpoint (fn_code f) successors_instr (transfer' f lu rm)
+  destruct (DS.fixpoint_with VA.lub (fn_code f) successors_instr (transfer' f lu rm)
                         (fn_entrypoint f) entry) as [res|] eqn:FIX.
 - assert (A: VA.ge res!!s (transfer' f lu rm n res#n)).
-  { eapply DS.fixpoint_solution; eauto with coqlib.
+  { eapply DS.fixpoint_solution_with; eauto using VA.ge_lub_left, VA.ge_lub_right with coqlib.
     intros. unfold transfer'. simpl. auto. }
   rewrite H in A. unfold transfer' in A. rewrite H2 in A. rewrite H2.
   destruct lu!n.
@@ -322,11 +335,15 @@ Lemma analyze_succ:
   /\ ematch bc e ae''
   /\ mmatch bc m am''.
 Proof.
-  intros. exploit analyze_successor; eauto. rewrite H2.
-  destruct (analyze rm f)#s as [ | ae'' am'']; simpl; try tauto. intros [A B].
-  exists ae'', am''.
-  split. auto.
-  split. eapply ematch_ge; eauto. eauto.
+  intros e m rm f n ae am instr s ae' am' bc AN CODE SUCC TR EM MM.
+  pose proof (analyze_successor f n ae am instr s rm ae' am' AN CODE SUCC TR) as GE.
+  rewrite TR in GE.
+  destruct (analyze rm f)#s as [ | ae'' am'']; simpl in GE; try contradiction.
+  destruct GE as [AG MG].
+  exists ae'', am''; split. reflexivity.
+  split.
+- exact (ematch_ge bc e ae' ae'' EM AG).
+- apply MG; exact MM.
 Qed.
 
 (** ** Analysis of registers and builtin arguments *)
@@ -343,7 +360,7 @@ Proof.
   induction rl; simpl; intros. constructor. constructor; [apply areg_sound|]; auto.
 Qed.
 
-Global Hint Resolve areg_sound aregs_sound: va.
+Local Hint Resolve areg_sound aregs_sound: va.
 
 Lemma abuiltin_arg_sound:
   forall bc ge rs sp m ae rm am,
@@ -458,7 +475,6 @@ End NOSTACK.
 
 (** ** Construction 1: allocating the stack frame at function entry *)
 
-Ltac splitall := repeat (match goal with |- _ /\ _ => split end).
 
 Theorem allocate_stack:
   forall m sz m' sp bc ge rm am,
@@ -1891,7 +1907,6 @@ Qed.
 
 End INITIAL.
 
-Require Import Axioms.
 
 Theorem sound_initial:
   forall prog st, initial_state prog st -> sound_state prog st.
@@ -1913,6 +1928,10 @@ Proof.
 - exact NOSTACK.
 Qed.
 
+Local Hint Resolve areg_sound aregs_sound: va.
+
+End WITHOPTIONS2.
+
 Global Hint Resolve areg_sound aregs_sound: va.
 
 (** * Interface with other optimizations *)
@@ -1922,6 +1941,10 @@ Ltac InvSoundState :=
   | H1: sound_state ?prog ?st, H2: linkorder ?cunit ?prog |- _ =>
       let S := fresh "S" in generalize (sound_state_inv _ _ _ H1 H2); intros S; inv S
   end.
+
+Section WITHOPTIONS3.
+
+Context {opts: Compopts.config}.
 
 Definition avalue (a: VA.t) (r: reg) : aval :=
   match a with
@@ -2026,3 +2049,5 @@ Proof.
   intros. InvSoundState. rewrite AN. exists bc; split; auto.
   eapply aaddr_arg_sound_1; eauto.
 Qed.
+
+End WITHOPTIONS3.

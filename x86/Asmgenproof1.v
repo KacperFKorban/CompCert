@@ -16,6 +16,7 @@ Require Import Coqlib.
 Require Import AST Errors Integers Floats Values Memory Globalenvs.
 Require Import Op Locations Conventions Mach Asm.
 Require Import Asmgen Asmgenproof0.
+Require Compopts.
 
 Local Open Scope error_monad_scope.
 
@@ -82,6 +83,10 @@ Ltac Simplif :=
 Ltac Simplifs := repeat Simplif.
 
 (** * Correctness of x86-64 constructor functions *)
+
+Section WITHCONFIG.
+Context {target: Compopts.target_config}.
+
 
 Section CONSTRUCTORS.
 
@@ -1526,3 +1531,5 @@ Proof.
 Qed.
 
 End CONSTRUCTORS.
+
+End WITHCONFIG.

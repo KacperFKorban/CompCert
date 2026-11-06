@@ -23,6 +23,10 @@ Require Import Mach.
 Require Import Asm.
 Require Import Compopts.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 Local Open Scope string_scope.
 Local Open Scope list_scope.
 Local Open Scope error_monad_scope.
@@ -849,3 +853,5 @@ Definition transf_fundef (f: Mach.fundef) : res Asm.fundef :=
 
 Definition transf_program (p: Mach.program) : res Asm.program :=
   transform_partial_program transf_fundef p.
+
+End WITHCONFIG.

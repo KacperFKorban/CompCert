@@ -17,6 +17,10 @@ Require Import Integers Floats Values Memory Globalenvs Events.
 Require Import Op Registers RTL ValueDomain.
 Require Import ConstpropOp.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 Section STRENGTH_REDUCTION.
 
 Variable bc: block_classification.
@@ -745,3 +749,5 @@ Proof.
 Qed.
 
 End STRENGTH_REDUCTION.
+
+End WITHCONFIG.

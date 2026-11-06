@@ -15,6 +15,11 @@
 Require Import Coqlib.
 Require Import AST Integers Floats Values Memory Globalenvs.
 Require Import Op NeedDomain RTL.
+Require Compopts.
+
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
 
 Definition op1 (nv: nval) := nv :: nil.
 Definition op2 (nv: nval) := nv :: nv :: nil.
@@ -270,3 +275,4 @@ Qed.
 End SOUNDNESS.
 
 
+End WITHCONFIG.

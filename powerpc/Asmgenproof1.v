@@ -29,6 +29,7 @@ Require Import Asm.
 Require Import Asmgen.
 Require Import Conventions.
 Require Import Asmgenproof0.
+Require Compopts.
 
 Local Transparent Archi.ptr64.
 
@@ -184,6 +185,8 @@ Qed.
 (** * Correctness of PowerPC constructor functions *)
 
 Section CONSTRUCTORS.
+
+Context {target: Compopts.target_config}.
 
 Variable ge: genv.
 Variable fn: function.

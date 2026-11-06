@@ -42,6 +42,10 @@ Require Import AST Integers Floats Builtins.
 Require Import Op CminorSel.
 Require Archi.
 
+Section WITHCONFIG.
+Context {opts: Compopts.config}.
+
+
 Local Open Scope cminorsel_scope.
 
 (** ** Constants **)
@@ -569,3 +573,5 @@ Nondetfunction builtin_arg (e: expr) :=
 
 Definition platform_builtin (b: platform_builtin) (args: exprlist) : option expr :=
   None.
+
+End WITHCONFIG.
