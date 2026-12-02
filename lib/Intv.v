@@ -207,7 +207,7 @@ Variables P Q: Z -> Prop.
 Variable f: forall (x: Z), {P x} + {Q x}.
 Variable lo: Z.
 
-Program Fixpoint forall_rec (hi: Z) {wf (Zwf lo) hi}:
+Program Fixpoint forall_rec (hi: Z) {measure (Z.to_nat (hi - lo))}:
                  {forall x, lo <= x < hi -> P x}
                  + {exists x, lo <= x < hi /\ Q x} :=
   if zlt lo hi then
@@ -223,7 +223,7 @@ Program Fixpoint forall_rec (hi: Z) {wf (Zwf lo) hi}:
     left _ _
 .
 Next Obligation.
-  red. lia.
+  apply Z2Nat.inj_lt; lia.
 Qed.
 Next Obligation.
   assert (EITHER: x = hi - 1 \/ x < hi - 1) by lia.

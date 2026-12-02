@@ -183,7 +183,7 @@ Lemma Plt_wf: well_founded Plt.
 Proof.
   apply well_founded_lt_compat with Pos.to_nat.
   intros. apply nat_of_P_lt_Lt_compare_morphism. exact H.
-Qed.
+Defined.
 
 Variable A: Type.
 Variable v1: A.

@@ -1124,7 +1124,7 @@ Function parmove_aux (st: state) {measure measure st} : moves :=
   else parmove_aux (parmove_step st).
 Proof.
   intros. apply measure_decreasing_2. auto.
-Qed.
+Defined.
 
 Lemma parmove_aux_transitions:
   forall st,

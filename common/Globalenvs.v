@@ -46,16 +46,15 @@ Set Implicit Arguments.
 
 (** Auxiliary function for initialization of global variables. *)
 
-Function store_zeros (m: mem) (b: block) (p: Z) (n: Z) {wf (Zwf 0) n}: option mem :=
+Function store_zeros (m: mem) (b: block) (p: Z) (n: Z) {measure Z.to_nat n}: option mem :=
   if zle n 0 then Some m else
     match Mem.store Mint8unsigned m b p Vzero with
     | Some m' => store_zeros m' b (p + 1) (n - 1)
     | None => None
     end.
 Proof.
-  intros. red. lia.
-  apply Zwf_well_founded.
-Qed.
+  intros. apply Z2Nat.inj_lt; lia.
+Defined.
 
 (* To avoid useless definitions of inductors in extracted code. *)
 Local Unset Elimination Schemes.

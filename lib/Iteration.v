@@ -534,7 +534,8 @@ Fixpoint down_rec (hi lo: Z) (a: A) (acc: Acc (Zwf lo) hi) : A :=
   end.
 
 Definition down (hi lo: Z) (a: A) :=
-  down_rec hi lo a (Zwf_well_founded lo hi).
+  down_rec hi lo a
+    (unfold_Acc_n (Z.to_nat (hi - lo)) hi (Zwf_well_founded lo hi)).
 
 Lemma unroll_down: forall hi lo a,
   down hi lo a = if zlt lo hi then down (Z.pred hi) lo (f (Z.pred hi) a) else a.
@@ -543,7 +544,10 @@ Proof.
             down_rec hi lo a acc1 = down_rec hi lo a acc2).
   { intros lo. induction hi using (well_founded_induction (Zwf_well_founded lo)).
     intros. destruct acc1, acc2; simpl. destruct (zlt lo hi); auto. apply H. red; lia. }
-  intros. unfold down at 1. destruct (Zwf_well_founded lo hi). simpl.
+  intros. unfold down at 1.
+  transitivity (down_rec hi lo a (Zwf_well_founded lo hi)).
+  { apply EXT. }
+  destruct (Zwf_well_founded lo hi). simpl.
   destruct (zlt lo hi); auto. apply EXT.
 Qed.
 

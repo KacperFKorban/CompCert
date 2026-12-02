@@ -199,10 +199,11 @@ Lemma range_perm_dec:
   forall m b lo hi k p, {range_perm m b lo hi k p} + {~ range_perm m b lo hi k p}.
 Proof.
   intros.
-  induction lo using (well_founded_induction_type (Zwf_up_well_founded hi)).
+  induction lo using (well_founded_induction_type
+    (well_founded_ltof Z (fun x => Z.to_nat (hi - x)))).
   destruct (zlt lo hi).
   destruct (perm_dec m b lo k p).
-  destruct (H (lo + 1)). red. lia.
+  destruct (H (lo + 1)). unfold ltof. apply Z2Nat.inj_lt; lia.
   left; red; intros. destruct (zeq lo ofs). congruence. apply r. lia.
   right; red; intros. elim n. red; intros; apply H0; lia.
   right; red; intros. elim n. apply H0. lia.

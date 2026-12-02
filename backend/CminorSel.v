@@ -619,7 +619,7 @@ Proof.
   intros. replace (length_exprlist (lift_list al0)) with (length_exprlist al0).
 - simpl; lia.
 - generalize al0. induction al1; simpl; f_equal; auto.
-Qed.
+Defined.
 
 Definition bind_exprs (al: exprlist) (f: exprlist -> expr) : expr :=
   bind_exprs_rec al Enil f.
