@@ -451,6 +451,14 @@ Module CountedLoop.
 
 *)
 
+(** Expose a finite prefix of an accessibility proof for computation. *)
+Fixpoint unfold_Acc_n {A: Type} {R: A -> A -> Prop}
+         (len: nat) (x: A) (acc: Acc R x) : Acc R x :=
+  match len with
+  | O => Acc_intro x (fun y H => Acc_inv acc H)
+  | S n => Acc_intro x (fun y H => unfold_Acc_n n y (Acc_inv acc H))
+  end.
+
 Section COUNTED_LOOP.
 
 Context {A: Type} (f: Z -> A -> A).
@@ -465,7 +473,8 @@ Fixpoint up_rec (lo hi: Z) (a: A) (acc: Acc (Zwf_up hi) lo) : A :=
   end.
 
 Definition up (lo hi: Z) (a: A) :=
-  up_rec lo hi a (Zwf_up_well_founded hi lo).
+  up_rec lo hi a
+    (unfold_Acc_n (Z.to_nat (hi - lo)) lo (Zwf_up_well_founded hi lo)).
 
 Lemma unroll_up: forall lo hi a,
   up lo hi a = if zlt lo hi then up (Z.succ lo) hi (f lo a) else a.
@@ -474,7 +483,10 @@ Proof.
             up_rec lo hi a acc1 = up_rec lo hi a acc2).
   { intros hi. induction lo using (well_founded_induction (Zwf_up_well_founded hi)).
     intros. destruct acc1, acc2; simpl. destruct (zlt lo hi); auto. apply H. red; lia. }
-  intros. unfold up at 1. destruct (Zwf_up_well_founded hi lo). simpl.
+  intros. unfold up at 1.
+  transitivity (up_rec lo hi a (Zwf_up_well_founded hi lo)).
+  { apply EXT. }
+  destruct (Zwf_up_well_founded hi lo). simpl.
   destruct (zlt lo hi); auto. apply EXT.
 Qed.
 
