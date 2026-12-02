@@ -301,7 +301,7 @@ extraction/STAMP: $(FILES:.v=.vo) extraction/extraction.v $(ARCH)/extractionMach
          fi
 	touch extraction/STAMP
 
-.depend.extr: extraction/STAMP tools/modorder driver/Version.ml
+.depend.extr: extraction/STAMP tools/modorder driver/Version.ml driver/Driver.ml driver/CompilerServices.ml
 	$(MAKE) -f Makefile.extr depend
 
 ccomp: .depend.extr compcert.ini driver/Version.ml FORCE
