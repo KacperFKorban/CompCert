@@ -1,0 +1,13 @@
+; Build the wrapped CompCert extraction and its raw Clight exporter.
+(library
+ (name compcert_ocaml_lib)
+ (public_name compcert_ocaml)
+ (modules (:standard \ Raw_clightgen))
+ (modules_without_implementation C DebugTypes DwarfTypes)
+ (libraries unix str menhirLib)
+ (flags (:standard -w -a)))
+
+(executable
+ (name raw_clightgen)
+ (modules Raw_clightgen)
+ (libraries compcert_ocaml_lib))

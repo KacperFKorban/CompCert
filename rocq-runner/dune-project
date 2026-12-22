@@ -1,0 +1,3 @@
+(lang dune 3.23)
+(name compcert_ocaml)
+(package (name compcert_ocaml))
