@@ -29,6 +29,7 @@ let tool_name = "CompCert AST generator"
 type export_mode = Mode_Csyntax | Mode_Clight
 let option_mode = ref Mode_Clight
 let option_normalize = ref false
+let option_raw_clight = ref false
 
 (* Export the CompCert Csyntax AST *)
 
@@ -44,6 +45,7 @@ let export_clight sourcename csyntax ofile =
   let loc = file_loc sourcename in
   let clight =
     match SimplExpr.transl_program Camlcoq.first_unused_ident csyntax with
+    | Errors.OK p when !option_raw_clight -> p
     | Errors.OK p ->
         begin match SimplLocals.transf_program (Compoptsaux.options C2C.atom_needs_GOT_access) p with
         | Errors.OK p' ->
@@ -60,7 +62,7 @@ let export_clight sourcename csyntax ofile =
   (* Print Clight in Coq syntax *)
   let oc = open_out ofile in
   ExportClight.print_program (Format.formatter_of_out_channel oc)
-                             clight sourcename !option_normalize;
+                             clight sourcename (!option_normalize && not !option_raw_clight);
   close_out oc
 
 (* From C source to exported AST *)
@@ -113,6 +115,7 @@ Recognized source files:
 Processing options:
   -clight        Produce Clight AST  [default]
   -csyntax       Produce Csyntax AST
+  -raw-clight    Export Clight before SimplLocals
   -normalize     Normalize the generated Clight code w.r.t. loads in expressions
   -canonical-idents  Use canonical numbers to represent identifiers  (default)
   -short-idents  Use small, non-canonical numbers to represent identifiers
@@ -160,7 +163,8 @@ let cmdline_actions =
 (* Processing options *)
  [
   Exact "-csyntax", Unit (fun () -> option_mode := Mode_Csyntax);
-  Exact "-clight", Unit (fun () -> option_mode := Mode_Clight);
+  Exact "-clight", Unit (fun () -> option_mode := Mode_Clight; option_raw_clight := false);
+  Exact "-raw-clight", Unit (fun () -> option_mode := Mode_Clight; option_raw_clight := true);
   Exact "-E", Set option_E;
   Exact "-normalize", Set option_normalize;
   Exact "-canonical-idents", Set Camlcoq.use_canonical_atoms;
