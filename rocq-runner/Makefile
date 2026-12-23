@@ -4,7 +4,9 @@ all:
 	@test -n "$(OUTPUT)" || { echo 'Set OUTPUT to the package directory' >&2; exit 1; }
 	@test -f Makefile.config || ./configure x86_64-linux
 	@test -f .depend || $(MAKE) depend
-	$(MAKE) -j4 ccomp clightgen runtime
+	$(MAKE) -j4 ccomp
+	$(MAKE) -j4 clightgen
+	$(MAKE) -j4 runtime
 	@mkdir -p "$(OUTPUT)"
 	@set -e; for obj in $$(tools/modorder .depend.extr driver/Driver.cmx export/ExportDriver.cmx); do \
 	  case "$$obj" in driver/Driver.cmx|export/ExportDriver.cmx) continue;; esac; \
